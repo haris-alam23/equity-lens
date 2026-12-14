@@ -35,4 +35,5 @@ WORKDIR /app/backend
 
 EXPOSE 8000
 
-CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
+# One worker only: the model and caches live in process memory, and the memory budget is small.
+CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1

@@ -87,34 +87,3 @@ def get_stock_data(ticker: str, period: str = "3mo") -> Dict[str, Any]:
         "prices": prices,
         "stats": stats,
     }
-
-
-def get_features_for_ml(ticker: str) -> Dict[str, float]:
-    """Extract the latest feature values needed for ML prediction."""
-    stock = yf.Ticker(ticker)
-    hist = stock.history(period="3mo")
-
-    if len(hist) < 15:
-        raise ValueError("Insufficient historical data for prediction.")
-
-    hist["daily_return"] = hist["Close"].pct_change()
-    hist["ma5"] = hist["Close"].rolling(5).mean()
-    hist["ma10"] = hist["Close"].rolling(10).mean()
-    hist["volatility_5d"] = hist["daily_return"].rolling(5).std()
-    hist["momentum_3d"] = hist["Close"].pct_change(3)
-    hist["momentum_10d"] = hist["Close"].pct_change(10)
-    hist["volume_ma5"] = hist["Volume"].rolling(5).mean()
-
-    latest = hist.iloc[-1]
-
-    return {
-        "daily_return": float(latest["daily_return"]),
-        "ma5": float(latest["ma5"]),
-        "ma10": float(latest["ma10"]),
-        "volatility_5d": float(latest["volatility_5d"]),
-        "momentum_3d": float(latest["momentum_3d"]),
-        "momentum_10d": float(latest["momentum_10d"]),
-        "current_price": float(latest["Close"]),
-        "volume": float(latest["Volume"]),
-        "volume_ma5": float(latest["volume_ma5"]) if not pd.isna(latest["volume_ma5"]) else float(latest["Volume"]),
-    }
