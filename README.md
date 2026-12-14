@@ -47,7 +47,7 @@ source .venv/bin/activate   # Windows: .venv\Scripts\activate
 # Install dependencies
 pip install -r requirements.txt
 
-# No API keys needed. The first run downloads the FinBERT weights (~440 MB).
+# No API keys needed. The first run downloads the FinBERT int8 ONNX model (~110 MB).
 
 # Start the server
 uvicorn app.main:app --reload --port 8000
@@ -97,7 +97,7 @@ python -m ml.train AAPL     # trains on a specific ticker
 ## Features
 
 - **Price Chart** — 3-month close price with 5-day and 10-day moving averages (Recharts)
-- **Sentiment Analysis** — FinBERT (`ProsusAI/finbert`) scores up to 30 recent headlines from yfinance news and Google News RSS (no API key). If there is no news the UI says so; if FinBERT cannot load, a small word list is used and labeled as such. Run `cd backend && python -m pytest -s` to see how often the model agrees with hand-labeled finance sentences.
+- **Sentiment Analysis** — FinBERT (`ProsusAI/finbert`, int8 ONNX export, ~110 MB, CPU) scores up to 30 recent headlines from yfinance news and Google News RSS (no API key). If there is no news the UI says so; if FinBERT cannot load, a small word list is used and labeled as such. Run `cd backend && python -m pytest -s` to see how often the model agrees with hand-labeled finance sentences.
 - **Market Signal Score** — 0–100 composite of price momentum + sentiment, with plain-English explanation
 - **ML Prediction** — Random Forest trained on price features; auto-trains on SPY on first use
 - **Dark UI** — Tailwind CSS dark theme with loading skeletons and per-section error handling

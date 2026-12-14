@@ -1,4 +1,4 @@
-"""Headline sentiment: FinBERT (ProsusAI/finbert) with a small finance word-list fallback.
+"""Headline sentiment: FinBERT (ProsusAI/finbert, int8 ONNX export) with a small finance word-list fallback.
 
 score = P(positive) - P(negative), in [-1, 1]. Label is the model's argmax class.
 Scores are cached per URL (or per normalized title when there is no URL) so the same
@@ -12,36 +12,52 @@ from typing import Dict, List, Optional
 
 log = logging.getLogger(__name__)
 
-MODEL_NAME = "ProsusAI/finbert"
+MODEL_REPO = "Xenova/finbert"  # int8 ONNX export of ProsusAI/finbert
+MODEL_FILES = ("onnx/model_int8.onnx", "tokenizer.json", "config.json")
 BATCH_SIZE = 16
 MAX_LENGTH = 64
 RETRY_AFTER_SECONDS = 300
 
 _lock = threading.Lock()
+_session = None
 _tokenizer = None
-_model = None
+_id2label: Dict[int, str] = {}
 _failed_at: Optional[float] = None
 _score_cache: Dict[str, Dict] = {}
 
 
 def _load() -> bool:
-    """Load FinBERT once. Returns False if it cannot be loaded (retried after 5 minutes)."""
-    global _tokenizer, _model, _failed_at
-    if _model is not None:
+    """Load the ONNX model once. Returns False if it cannot be loaded (retried after 5 minutes).
+
+    Files come from the Hugging Face cache; scripts/download_model.py fills it at build time,
+    and hf_hub_download fetches anything missing on first run.
+    """
+    global _session, _tokenizer, _id2label, _failed_at
+    if _session is not None:
         return True
     with _lock:
-        if _model is not None:
+        if _session is not None:
             return True
         if _failed_at and time.time() - _failed_at < RETRY_AFTER_SECONDS:
             return False
         try:
-            from transformers import AutoModelForSequenceClassification, AutoTokenizer
+            import json
 
-            _tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-            _model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME)
-            _model.eval()
+            import onnxruntime as ort
+            from huggingface_hub import hf_hub_download
+            from tokenizers import Tokenizer
+
+            model_path, tok_path, cfg_path = (hf_hub_download(MODEL_REPO, f) for f in MODEL_FILES)
+            tok = Tokenizer.from_file(tok_path)
+            tok.enable_truncation(max_length=MAX_LENGTH)
+            tok.enable_padding()  # pad each batch to its longest sequence
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = 2
+            sess = ort.InferenceSession(model_path, opts, providers=["CPUExecutionProvider"])
+            _id2label = {int(i): l.lower() for i, l in json.load(open(cfg_path))["id2label"].items()}
+            _tokenizer, _session = tok, sess
             _failed_at = None
-            log.info("FinBERT loaded")
+            log.info("FinBERT (int8 ONNX) loaded")
             return True
         except Exception as exc:
             _failed_at = time.time()
@@ -82,17 +98,22 @@ def _lexicon_score(text: str) -> Dict:
 
 # ── FinBERT ──────────────────────────────────────────────────────────────────────────
 def _finbert_scores(texts: List[str]) -> List[Dict]:
-    import torch
+    import numpy as np
 
+    input_names = {i.name for i in _session.get_inputs()}
     out: List[Dict] = []
-    id2label = {int(i): l.lower() for i, l in _model.config.id2label.items()}
     for start in range(0, len(texts), BATCH_SIZE):
-        batch = texts[start : start + BATCH_SIZE]
-        enc = _tokenizer(batch, padding=True, truncation=True, max_length=MAX_LENGTH, return_tensors="pt")
-        with torch.no_grad():
-            probs = torch.softmax(_model(**enc).logits, dim=-1)
+        encs = _tokenizer.encode_batch(texts[start : start + BATCH_SIZE])
+        feed = {
+            "input_ids": np.array([e.ids for e in encs], dtype=np.int64),
+            "attention_mask": np.array([e.attention_mask for e in encs], dtype=np.int64),
+            "token_type_ids": np.array([e.type_ids for e in encs], dtype=np.int64),
+        }
+        logits = _session.run(None, {k: v for k, v in feed.items() if k in input_names})[0]
+        e = np.exp(logits - logits.max(axis=-1, keepdims=True))
+        probs = e / e.sum(axis=-1, keepdims=True)
         for row in probs.tolist():
-            by_label = {id2label[i]: p for i, p in enumerate(row)}
+            by_label = {_id2label[i]: p for i, p in enumerate(row)}
             label = max(by_label, key=by_label.get)
             out.append({
                 "label": label,

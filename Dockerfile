@@ -17,8 +17,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc && rm -rf /
 
 # Install Python dependencies
 COPY backend/requirements.txt ./backend/
-# CPU-only torch wheels keep the image far smaller than the default CUDA build.
-RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r backend/requirements.txt
+RUN pip install --no-cache-dir -r backend/requirements.txt
+
+# Download the int8 ONNX FinBERT at build time (not committed to Git). HF_HOME keeps the cache in the image.
+ENV HF_HOME=/app/.hf-cache
+COPY backend/scripts/download_model.py ./download_model.py
+RUN python download_model.py && rm download_model.py
 
 # Copy backend and ML module
 COPY backend/ ./backend/

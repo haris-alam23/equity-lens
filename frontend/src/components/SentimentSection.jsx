@@ -86,7 +86,7 @@ export default function SentimentSection({ data, loading, error }) {
           News Sentiment
         </h3>
         <span className="text-xs text-gray-600 font-mono">
-          {count} headlines · {model === 'finbert' ? 'FinBERT (ProsusAI/finbert)' : 'word-list fallback'}
+          {count} headlines · {model === 'finbert' ? 'FinBERT (int8 ONNX)' : 'word-list fallback'}
         </span>
       </div>
 
