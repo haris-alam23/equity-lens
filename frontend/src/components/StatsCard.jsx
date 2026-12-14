@@ -1,3 +1,5 @@
+import LoadingCard from './LoadingCard'
+import { EmptyCard } from './StateCard'
 // StatsCard — displays key stock statistics pulled from stock.info via the backend
 
 function fmt(value, decimals = 2) {
@@ -52,12 +54,16 @@ function StatRow({ label, value }) {
   )
 }
 
-export default function StatsCard({ data }) {
+export default function StatsCard({ data, loading }) {
+  if (loading) return <LoadingCard type="stats" />
+  // A failed price request is already explained by the price panel above.
   if (!data) return null
 
   const { stats, current_price } = data
 
-  if (!stats) return null
+  if (!stats || Object.values(stats).every((v) => v == null)) {
+    return <EmptyCard title="Key Statistics" message="No statistics are available for this ticker." />
+  }
 
   const {
     market_cap,

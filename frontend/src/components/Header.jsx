@@ -58,6 +58,8 @@ export default function Header() {
     TICKER_SYMBOLS.map((s) => ({ symbol: s, price: null, change: 0, pct: 0 }))
   )
 
+  const [status, setStatus] = useState('loading')
+
   const fetchTicker = useCallback(async (symbol) => {
     try {
       const res = await fetch(`${API_BASE}/api/stock/${symbol}`)
@@ -81,6 +83,7 @@ export default function Header() {
   const refreshAll = useCallback(async () => {
     const results = await Promise.all(TICKER_SYMBOLS.map(fetchTicker))
     setTickers(results)
+    setStatus(results.some((r) => r.price !== null) ? 'ok' : 'down')
   }, [fetchTicker])
 
   useEffect(() => {
@@ -104,20 +107,14 @@ export default function Header() {
         {/* Ticker tape — takes all available space */}
         <TickerTape tickers={tickers} />
 
-        {/* LIVE badge */}
+        {/* Status: says what is actually happening, not just "LIVE" */}
         <div
+          role="status"
           className="flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-full text-xs font-mono"
-          style={{
-            border: '1px solid rgba(0, 255, 255, 0.15)',
-            background: 'rgba(0, 255, 255, 0.04)',
-            color: 'rgba(0, 255, 255, 0.6)',
-          }}
+          style={{ border: '1px solid rgba(0, 255, 255, 0.15)', color: 'rgba(0, 255, 255, 0.6)' }}
+          title="Prices refresh every minute and may be delayed"
         >
-          <span
-            className="w-1.5 h-1.5 rounded-full bg-green-400"
-            style={{ boxShadow: '0 0 4px #22c55e' }}
-          />
-          LIVE
+          {status === 'loading' ? 'Loading prices…' : status === 'down' ? 'Prices unavailable' : 'Refreshes 60s'}
         </div>
       </div>
     </header>

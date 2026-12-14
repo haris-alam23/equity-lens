@@ -2,7 +2,8 @@ import Header from './components/Header'
 import SearchBar from './components/SearchBar'
 import PriceChart from './components/PriceChart'
 import SentimentSection from './components/SentimentSection'
-import MarketSignal from './components/MarketSignal'
+import SignalBreakdown from './components/SignalBreakdown'
+import ErrorBoundary from './components/ErrorBoundary'
 import PredictionCard from './components/PredictionCard'
 import SentimentPriceChart from './components/SentimentPriceChart'
 import Watchlist from './components/Watchlist'
@@ -50,12 +51,12 @@ function HeroEmpty() {
 
       <p className="text-base font-semibold text-gray-400 mb-2">Enter a ticker to get started</p>
       <p className="text-sm text-gray-600 max-w-xs mx-auto leading-relaxed">
-        Price history · News sentiment · Market signal · ML prediction
+        Price history · News sentiment · Signal breakdown · ML prediction
       </p>
 
       {/* Feature pills */}
       <div className="flex flex-wrap justify-center gap-2 mt-8">
-        {['Price Chart', 'ML Prediction', 'Sentiment Analysis', 'Market Signal'].map((f) => (
+        {['Price Chart', 'ML Prediction', 'Sentiment Analysis', 'Signal Breakdown'].map((f) => (
           <span
             key={f}
             className="text-xs px-3 py-1 rounded-full font-medium"
@@ -74,7 +75,7 @@ function HeroEmpty() {
 }
 
 export default function App() {
-  const { data, loading, errors, activeTicker, isAnyLoading, hasResults, search } = useStockData()
+  const { data, loading, errors, activeTicker, isAnyLoading, hasResults, search, retry } = useStockData()
   const watchlist = useWatchlist()
   const [view, setView] = useState('research')
   const openTicker = (t) => { setView('research'); search(t) }
@@ -121,7 +122,7 @@ export default function App() {
             <span className="text-gray-300 text-3xl sm:text-4xl font-bold">at your fingertips</span>
           </h1>
           <p className="text-gray-500 text-center text-sm mb-8 max-w-md mx-auto leading-relaxed">
-            Combines price momentum, news sentiment, and ML to surface a clear market signal.
+            Price momentum, news sentiment, and a tested model, shown side by side.
           </p>
           <SearchBar onSearch={search} isLoading={isAnyLoading} />
         </div>
@@ -141,9 +142,9 @@ export default function App() {
           ))}
         </div>
 
-        {view === 'compare' && <CompareView watchlist={watchlist} />}
+        {view === 'compare' && <ErrorBoundary><CompareView watchlist={watchlist} /></ErrorBoundary>}
 
-        {view === 'research' && (<>
+        {view === 'research' && (<ErrorBoundary>
         <Watchlist list={watchlist.list} onSelect={openTicker} onRemove={watchlist.remove} />
 
         {/* Active ticker badge */}
@@ -192,6 +193,7 @@ export default function App() {
                 data={data.stock}
                 loading={loading.stock}
                 error={errors.stock}
+                onRetry={() => retry('stock')}
               />
             </div>
 
@@ -206,33 +208,35 @@ export default function App() {
               </Suspense>
             </div>
 
+            <SignalBreakdown data={data} loading={loading} errors={errors} onRetry={retry} />
+
             {/* Sentiment over time, against price */}
-            <SentimentPriceChart stock={data.stock} sentiment={data.sentiment} loading={loading.stock || loading.sentiment} />
+            <SentimentPriceChart
+              stock={data.stock}
+              sentiment={data.sentiment}
+              loading={loading.stock || loading.sentiment}
+              error={errors.stock || errors.sentiment}
+            />
 
             <div className="section-divider" />
 
-            {/* Sentiment: full width, it carries a chart and a headline list */}
+            {/* Sentiment: full width, it carries a headline list */}
             <SentimentSection
               data={data.sentiment}
               loading={loading.sentiment}
               error={errors.sentiment}
+              onRetry={() => retry('sentiment')}
             />
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <MarketSignal
-                data={data.signal}
-                loading={loading.signal}
-                error={errors.signal}
-              />
-              <PredictionCard
-                data={data.prediction}
-                loading={loading.prediction}
-                error={errors.prediction}
-              />
-            </div>
+            <PredictionCard
+              data={data.prediction}
+              loading={loading.prediction}
+              error={errors.prediction}
+              onRetry={() => retry('prediction')}
+            />
           </div>
         )}
-        </>)}
+        </ErrorBoundary>)}
       </main>
 
       {/* Footer */}

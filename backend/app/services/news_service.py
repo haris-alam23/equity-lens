@@ -21,6 +21,10 @@ GOOGLE_NEWS_URL = "https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=
 HTTP_HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; EquityLens/1.0)"}
 
 
+class NewsUnavailable(Exception):
+    """A news source failed and nothing came back, so we don't know whether there is news."""
+
+
 def _iso(dt: Optional[datetime]) -> str:
     if dt is None:
         return ""
@@ -93,15 +97,16 @@ def dedupe(items: List[Dict[str, str]]) -> List[Dict[str, str]]:
     return out
 
 
-def fetch_yfinance_news(ticker: str) -> List[Dict[str, str]]:
+def fetch_yfinance_news(ticker: str) -> Optional[List[Dict[str, str]]]:
+    """None means the source failed; [] means it answered with no news."""
     try:
         return parse_yfinance_news(yf.Ticker(ticker).news)
     except Exception as exc:
         log.warning("yfinance news failed for %s: %s", ticker, exc)
-        return []
+        return None
 
 
-def fetch_google_news(ticker: str, company_name: Optional[str]) -> List[Dict[str, str]]:
+def fetch_google_news(ticker: str, company_name: Optional[str]) -> Optional[List[Dict[str, str]]]:
     terms = f'"{company_name}" OR {ticker}' if company_name and company_name.upper() != ticker else ticker
     query = f"({terms}) stock when:30d"
     try:
@@ -115,7 +120,7 @@ def fetch_google_news(ticker: str, company_name: Optional[str]) -> List[Dict[str
         return parse_google_news(r.text)
     except Exception as exc:
         log.warning("Google News RSS failed for %s: %s", ticker, exc)
-        return []
+        return None
 
 
 def get_company_name(ticker: str) -> Optional[str]:
@@ -138,8 +143,10 @@ def fetch_news(ticker: str) -> Dict[str, Any]:
         return hit[1]
 
     company = get_company_name(ticker)
-    items = fetch_yfinance_news(ticker) + fetch_google_news(ticker, company)
-    items = dedupe(items)
+    sources = [fetch_yfinance_news(ticker), fetch_google_news(ticker, company)]
+    items = dedupe([item for src in sources if src for item in src])
+    if not items and any(src is None for src in sources):
+        raise NewsUnavailable("News sources could not be reached, so sentiment is unknown. Try again in a minute.")
     items.sort(key=lambda i: i["published_at"], reverse=True)
     result = {"company_name": company, "items": items}
     # Don't cache empty results: they are usually a transient source failure.

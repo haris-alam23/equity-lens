@@ -59,29 +59,6 @@ function StatsSkeleton() {
   )
 }
 
-function SignalSkeleton() {
-  return (
-    <div className="card animate-fade-in-up-3">
-      <SkeletonBlock className="h-4 w-24 mb-6" />
-      {/* Gauge circle */}
-      <div className="flex flex-col items-center gap-3 mb-6">
-        <SkeletonBlock
-          className="w-32 h-20"
-          style={{ borderRadius: '40px 40px 0 0' }}
-        />
-        <SkeletonBlock className="h-6 w-20 rounded-full" />
-      </div>
-      {/* Explanation box */}
-      <SkeletonBlock className="h-20 w-full" style={{ borderRadius: '12px' }} />
-      <div className="flex justify-between mt-3">
-        <SkeletonBlock className="h-2.5 w-16" />
-        <SkeletonBlock className="h-2.5 w-16" />
-        <SkeletonBlock className="h-2.5 w-16" />
-      </div>
-    </div>
-  )
-}
-
 function SentimentSkeleton() {
   return (
     <div className="card animate-fade-in-up-3">
@@ -159,7 +136,6 @@ export default function LoadingCard({ title, type }) {
   switch (type) {
     case 'chart': return <ChartSkeleton />
     case 'stats': return <StatsSkeleton />
-    case 'signal': return <SignalSkeleton />
     case 'sentiment': return <SentimentSkeleton />
     case 'prediction': return <PredictionSkeleton />
     default: return <GenericSkeleton title={title} />

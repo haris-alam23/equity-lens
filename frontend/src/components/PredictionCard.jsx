@@ -1,4 +1,5 @@
 import LoadingCard from './LoadingCard'
+import { ErrorCard } from './StateCard'
 
 /** Two-sided probability bar: green fills from left (up%), red fills from right (down%) */
 function ProbabilityBar({ probUp, probDown }) {
@@ -98,9 +99,9 @@ function Stat({ label, value, sub }) {
 
 const pct = (x) => `${(x * 100).toFixed(1)}%`
 
-export default function PredictionCard({ data, loading, error }) {
+export default function PredictionCard({ data, loading, error, onRetry }) {
   if (loading) return <LoadingCard type="prediction" />
-  if (error) return <ErrorCard message={error} />
+  if (error) return <ErrorCard title="Next-Day Direction Model" message={error} onRetry={onRetry} />
   if (!data) return null
 
   const { prediction, prob_up, prob_down, feature_importance, evaluation: ev, as_of } = data
@@ -181,14 +182,6 @@ export default function PredictionCard({ data, loading, error }) {
           </p>
         </div>
       </details>
-    </div>
-  )
-}
-
-function ErrorCard({ message }) {
-  return (
-    <div className="card border-red-900/40 bg-red-950/20">
-      <p className="text-sm text-red-400">{message}</p>
     </div>
   )
 }

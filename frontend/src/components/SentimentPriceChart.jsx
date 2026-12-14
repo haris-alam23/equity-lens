@@ -1,5 +1,8 @@
 import { ComposedChart, Line, Bar, Cell, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer } from 'recharts'
 
+import LoadingCard from './LoadingCard'
+import { EmptyCard } from './StateCard'
+
 const DAY = 86400000
 const fmt = (n) => `${n > 0 ? '+' : ''}${n.toFixed(2)}`
 
@@ -22,8 +25,11 @@ export function mergeSeries(prices, daily) {
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
 
-export default function SentimentPriceChart({ stock, sentiment, loading }) {
-  if (loading || !stock) return null
+export default function SentimentPriceChart({ stock, sentiment, loading, error }) {
+  if (loading) return <LoadingCard title="Lining up price and sentiment…" />
+  // The panels for each source carry the retry button; this one just explains the gap.
+  if (error) return <EmptyCard title="Price vs. News Sentiment" message={`Can't draw this chart: ${error}`} />
+  if (!stock) return <EmptyCard title="Price vs. News Sentiment" message="No price data to draw." />
   const rows = mergeSeries(stock.prices, sentiment?.daily)
   const withNews = rows.filter((r) => r.sentiment != null).length
 

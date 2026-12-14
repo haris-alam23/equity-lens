@@ -4,11 +4,12 @@ import threading
 
 # Make /ml importable (it sits next to /backend) before any module imports it.
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from app.routers import stock, sentiment, signal, predict
+from app.rate_limit import rate_limit_middleware
+from app.routers import stock, sentiment, predict
 from app.services import nlp
 
 app = FastAPI(
@@ -22,6 +23,9 @@ def _preload_finbert():
     threading.Thread(target=nlp.preload, daemon=True).start()
 
 
+# Registered before CORS so CORS wraps it and 429 responses still carry CORS headers.
+app.middleware("http")(rate_limit_middleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -31,7 +35,6 @@ app.add_middleware(
 
 app.include_router(stock.router, prefix="/api", tags=["Stock"])
 app.include_router(sentiment.router, prefix="/api", tags=["Sentiment"])
-app.include_router(signal.router, prefix="/api", tags=["Signal"])
 app.include_router(predict.router, prefix="/api", tags=["Prediction"])
 
 
@@ -50,4 +53,6 @@ if os.path.exists(_frontend_dist):
 
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Unknown API route.")
         return FileResponse(os.path.join(_frontend_dist, "index.html"))

@@ -14,7 +14,8 @@ import {
   Cell,
 } from 'recharts'
 import LoadingCard from './LoadingCard'
-import { fetchStock } from '../api/client'
+import { ErrorCard, EmptyCard } from './StateCard'
+import { fetchStock, errorMessage } from '../api/client'
 
 // Map display label → API period value
 const TIMEFRAMES = [
@@ -80,15 +81,8 @@ function RsiTooltip({ active, payload, label }) {
   )
 }
 
-function ErrorCard({ message }) {
-  return (
-    <div className="card border-red-900/40 bg-red-950/20">
-      <p className="text-sm text-red-400">{message}</p>
-    </div>
-  )
-}
 
-export default function PriceChart({ data: initialData, loading: externalLoading, error: externalError }) {
+export default function PriceChart({ data: initialData, loading: externalLoading, error: externalError, onRetry }) {
   const [period, setPeriod] = useState('3mo')
   const [chartData, setChartData] = useState(null)
   const [innerLoading, setInnerLoading] = useState(false)
@@ -112,7 +106,7 @@ export default function PriceChart({ data: initialData, loading: externalLoading
       const res = await fetchStock(chartData.ticker, newPeriod)
       setChartData(res.data)
     } catch (err) {
-      setInnerError(err.response?.data?.detail || err.message || 'Failed to load data')
+      setInnerError(errorMessage(err))
     } finally {
       setInnerLoading(false)
     }
@@ -122,10 +116,11 @@ export default function PriceChart({ data: initialData, loading: externalLoading
   const error = innerError || externalError
 
   if (externalLoading) return <LoadingCard title="Fetching price data..." />
-  if (externalError && !chartData) return <ErrorCard message={externalError} />
+  if (externalError && !chartData) return <ErrorCard title="Price" message={externalError} onRetry={onRetry} />
   if (!chartData) return null
 
   const { ticker, company_name, current_price, price_change_pct, prices } = chartData
+  if (!prices?.length) return <EmptyCard title="Price" message={`No price history for ${ticker}.`} />
   const isPositive = price_change_pct >= 0
 
   // Sample to ~90 data points for cleaner chart

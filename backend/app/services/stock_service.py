@@ -76,7 +76,8 @@ def get_stock_data(ticker: str, period: str = "3mo") -> Dict[str, Any]:
         "week_52_high": round(float(info["fiftyTwoWeekHigh"]), 2) if info.get("fiftyTwoWeekHigh") is not None else None,
         "week_52_low": round(float(info["fiftyTwoWeekLow"]), 2) if info.get("fiftyTwoWeekLow") is not None else None,
         "avg_volume": int(info["averageVolume"]) if info.get("averageVolume") is not None else None,
-        "dividend_yield": round(float(raw_dividend) * 100, 2) if raw_dividend is not None else None,
+        # yfinance already reports this as a percentage (0.89 means 0.89%).
+        "dividend_yield": round(float(raw_dividend), 2) if raw_dividend is not None else None,
     }
 
     return {

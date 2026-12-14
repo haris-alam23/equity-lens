@@ -1,59 +1,46 @@
-import { useState, useCallback } from 'react'
-import { fetchStock, fetchSentiment, fetchSignal, fetchPrediction } from '../api/client'
+import { useState, useCallback, useRef } from 'react'
+import { fetchStock, fetchSentiment, fetchPrediction, errorMessage } from '../api/client'
 
-const initialState = {
-  stock: null,
-  sentiment: null,
-  signal: null,
-  prediction: null,
+const fetchers = {
+  stock: (t) => fetchStock(t, '3mo'),
+  sentiment: fetchSentiment,
+  prediction: fetchPrediction,
 }
-
-const initialLoading = {
-  stock: false,
-  sentiment: false,
-  signal: false,
-  prediction: false,
-}
+const each = (value) => ({ stock: value, sentiment: value, prediction: value })
 
 export function useStockData() {
-  const [data, setData] = useState(initialState)
-  const [loading, setLoading] = useState(initialLoading)
-  const [errors, setErrors] = useState(initialState)
+  const [data, setData] = useState(each(null))
+  const [loading, setLoading] = useState(each(false))
+  const [errors, setErrors] = useState(each(null))
   const [activeTicker, setActiveTicker] = useState(null)
+  // Bumped on every search, so a slow response for an earlier ticker can't overwrite a newer one.
+  const generation = useRef(0)
 
-  const search = useCallback(async (ticker, period = '3mo') => {
-    const t = ticker.trim().toUpperCase()
-    if (!t) return
-
-    setActiveTicker(t)
-    setData(initialState)
-    setErrors(initialState)
-    setLoading({ stock: true, sentiment: true, signal: true, prediction: true })
-
-    // Fire all requests concurrently
-    const handle = (key, promise) =>
-      promise
-        .then((res) => {
-          setData((prev) => ({ ...prev, [key]: res.data }))
-        })
-        .catch((err) => {
-          const msg = err.response?.data?.detail || err.message || 'Request failed'
-          setErrors((prev) => ({ ...prev, [key]: msg }))
-        })
-        .finally(() => {
-          setLoading((prev) => ({ ...prev, [key]: false }))
-        })
-
-    await Promise.all([
-      handle('stock', fetchStock(t, period)),
-      handle('sentiment', fetchSentiment(t)),
-      handle('signal', fetchSignal(t)),
-      handle('prediction', fetchPrediction(t)),
-    ])
+  const load = useCallback((key, ticker, gen) => {
+    setLoading((p) => ({ ...p, [key]: true }))
+    setErrors((p) => ({ ...p, [key]: null }))
+    const current = () => gen === generation.current
+    return fetchers[key](ticker)
+      .then((res) => current() && setData((p) => ({ ...p, [key]: res.data })))
+      .catch((err) => current() && setErrors((p) => ({ ...p, [key]: errorMessage(err) })))
+      .finally(() => current() && setLoading((p) => ({ ...p, [key]: false })))
   }, [])
 
-  const isAnyLoading = Object.values(loading).some(Boolean)
-  const hasResults = Object.values(data).some(Boolean)
+  const search = useCallback((ticker) => {
+    const t = ticker.trim().toUpperCase()
+    if (!t) return
+    const gen = ++generation.current
+    setActiveTicker(t)
+    setData(each(null))
+    Object.keys(fetchers).forEach((key) => load(key, t, gen))
+  }, [load])
 
-  return { data, loading, errors, activeTicker, isAnyLoading, hasResults, search }
+  const retry = useCallback((key) => {
+    if (activeTicker) load(key, activeTicker, generation.current)
+  }, [activeTicker, load])
+
+  const isAnyLoading = Object.values(loading).some(Boolean)
+  const hasResults = Object.values(data).some(Boolean) || Object.values(errors).some(Boolean)
+
+  return { data, loading, errors, activeTicker, isAnyLoading, hasResults, search, retry }
 }

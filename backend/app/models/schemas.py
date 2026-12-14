@@ -50,13 +50,6 @@ class SentimentResponse(BaseModel):
     message: Optional[str] = None
 
 
-class SignalResponse(BaseModel):
-    ticker: str
-    score: float
-    label: str
-    explanation: str
-
-
 class PredictionResponse(BaseModel):
     ticker: str
     prediction: str

@@ -1,4 +1,5 @@
 import LoadingCard from './LoadingCard'
+import { ErrorCard } from './StateCard'
 
 function scoreColor(score) {
   if (score >= 0.05) return '#22c55e'
@@ -61,9 +62,9 @@ function HeadlineRow({ h }) {
   )
 }
 
-export default function SentimentSection({ data, loading, error }) {
+export default function SentimentSection({ data, loading, error, onRetry }) {
   if (loading) return <LoadingCard type="sentiment" />
-  if (error) return <ErrorCard message={error} />
+  if (error) return <ErrorCard title="News Sentiment" message={error} onRetry={onRetry} />
   if (!data) return null
 
   if (data.count === 0) {
@@ -140,14 +141,6 @@ export default function SentimentSection({ data, loading, error }) {
           {headlines.map((h) => <HeadlineRow key={h.url || h.title} h={h} />)}
         </ul>
       </details>
-    </div>
-  )
-}
-
-function ErrorCard({ message }) {
-  return (
-    <div className="card" style={{ borderColor: 'rgba(239, 68, 68, 0.2)', background: 'rgba(239, 68, 68, 0.05)' }}>
-      <p className="text-sm text-red-400">{message}</p>
     </div>
   )
 }

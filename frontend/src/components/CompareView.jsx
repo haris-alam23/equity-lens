@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ReferenceLine, Legend, ResponsiveContainer } from 'recharts'
 import { useCompare } from '../hooks/useCompare'
+import LoadingCard from './LoadingCard'
+import { EmptyCard } from './StateCard'
 import Watchlist from './Watchlist'
 
 const COLORS = ['#60a5fa', '#f59e0b', '#c084fc']
@@ -48,7 +50,9 @@ function sentimentSeries(tickers, results) {
   return [...map.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
 
-function Chart({ title, note, data, tickers, domain, ref0 }) {
+function Chart({ title, note, data, tickers, domain, ref0, loading }) {
+  if (loading) return <LoadingCard title={`Loading ${title.toLowerCase()}…`} />
+  if (!data.length) return <EmptyCard title={title} message="No data to draw for these tickers." />
   return (
     <div className="card">
       <h3 className="text-xs font-semibold tracking-widest uppercase mb-1" style={{ color: 'rgba(0,255,255,0.7)' }}>{title}</h3>
@@ -135,6 +139,9 @@ export default function CompareView({ watchlist }) {
 
       <Watchlist list={watchlist.list} onSelect={addPicked} onRemove={watchlist.remove} actionLabel="Add to comparison:" />
 
+      {tickers.length === 0 && <EmptyCard message="No comparison yet. Add two or three tickers and press Compare." />}
+      {tickers.length === 1 && <EmptyCard message="Those were the same ticker. Add a different one to compare." />}
+
       {tickers.length >= 2 && (
         <>
           <div className="card overflow-x-auto">
@@ -179,11 +186,13 @@ export default function CompareView({ watchlist }) {
           <Chart
             title="Price, rebased to 100"
             note="Each line starts at 100 on the first day of the 3-month window, so you compare change, not price level."
+            loading={tickers.some((t) => results[t]?.loading.stock)}
             data={rebasedSeries(tickers, results)} tickers={tickers} domain={['auto', 'auto']} ref0={100}
           />
           <Chart
             title="Daily news sentiment · 30 days"
             note="Average FinBERT score per day. Days without scored headlines are skipped."
+            loading={tickers.some((t) => results[t]?.loading.sentiment)}
             data={sentimentSeries(tickers, results)} tickers={tickers} domain={[-1, 1]} ref0={0}
           />
         </>
