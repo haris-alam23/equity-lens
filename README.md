@@ -101,7 +101,7 @@ python -m ml.train AAPL     # trains on a specific ticker
 - **Price Chart** — 3-month close price with 5-day and 10-day moving averages (Recharts)
 - **Sentiment Analysis** — FinBERT (`ProsusAI/finbert`, int8 ONNX export, ~110 MB, CPU) scores up to 30 recent headlines from yfinance news and Google News RSS (no API key). If there is no news the UI says so; if FinBERT cannot load, a small word list is used and labeled as such. Run `cd backend && python -m pytest -s` to see how often the model agrees with hand-labeled finance sentences.
 - **Market Signal Score** — 0–100 composite of price momentum + sentiment, with plain-English explanation
-- **ML Prediction** — one Random Forest per ticker on price/volume features, trained on the first request (about 3 s). Accuracy is measured with 5-fold walk-forward validation (about 1,000 test days) and compared to an always-predict-the-majority-class baseline. On the 12 tickers tested (`ml/metrics_basket.json`) the model has **no reliable edge over the baseline**: mean accuracy 50.6% vs 51.7% baseline. The UI shows that verdict rather than hiding it. Sentiment is not a model input.
+- **ML Prediction** — one Random Forest per ticker on price/volume features, trained on the first request (about 3 s). Accuracy is measured with 5-fold walk-forward validation (about 1,000 test days) and compared to an always-predict-the-majority-class baseline. On the 12 tickers tested (`ml/metrics_basket.json`) the model has **no reliable edge over the baseline**: mean accuracy 50.4% vs 51.7% baseline. The UI shows that verdict rather than hiding it. Sentiment is not a model input.
 - **Dark UI** — Tailwind CSS dark theme with loading skeletons and per-section error handling
 
 ---

@@ -1,6 +1,6 @@
 {
   "ticker": "SPY",
-  "trained_at": "2026-12-14T05:58:41.967227+00:00",
+  "trained_at": "2026-12-14T06:11:47.179071+00:00",
   "features": [
     "daily_return",
     "ma5_ratio",
@@ -14,7 +14,7 @@
   "pct_up_days": 0.5314,
   "evaluation": {
     "accuracy": 0.4937,
-    "accuracy_fold_std": 0.0286,
+    "accuracy_fold_std": 0.0251,
     "baseline_accuracy": 0.513,
     "edge": -0.0193,
     "noise_band": 0.0305,
@@ -22,11 +22,11 @@
     "n_folds": 5,
     "test_days": 1035,
     "fold_accuracies": [
-      0.4879,
-      0.4928,
-      0.4444,
+      0.4831,
+      0.5072,
+      0.4493,
       0.5169,
-      0.5266
+      0.5121
     ],
     "verdict": "No reliable edge over the baseline: 49.4% vs 51.3% over 1035 test days (noise is about \u00b13.0 points)."
   }

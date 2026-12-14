@@ -14,6 +14,7 @@ from typing import Any, Dict
 from sklearn.ensemble import RandomForestClassifier
 
 from ml.evaluate import verdict, walk_forward
+from ml.resources import HEAVY
 from ml.features import (
     FEATURE_COLS,
     MARKET_TICKER,
@@ -46,7 +47,7 @@ FEATURE_LABELS: Dict[str, str] = {
 def make_model() -> RandomForestClassifier:
     # Fixed, untuned settings. n_jobs=1: the server runs one worker with a small memory budget.
     return RandomForestClassifier(
-        n_estimators=200, max_depth=4, min_samples_leaf=20, random_state=42, n_jobs=1
+        n_estimators=100, max_depth=4, min_samples_leaf=20, random_state=42, n_jobs=1
     )
 
 
@@ -72,10 +73,10 @@ def train_model(ticker: str, period: str = HISTORY_PERIOD) -> Dict[str, Any]:
     if len(X) < 300:
         raise ValueError(f"Only {len(X)} usable days of history for {ticker}; need at least 300 to test the model.")
 
-    evaluation = walk_forward(X, y, make_model)
+    with HEAVY:  # one heavy job at a time (see ml/resources.py)
+        evaluation = walk_forward(X, y, make_model)
+        model = make_model().fit(X, y)
     evaluation["verdict"] = verdict(evaluation)
-
-    model = make_model().fit(X, y)
     meta = {
         "ticker": ticker,
         "trained_at": datetime.now(timezone.utc).isoformat(),

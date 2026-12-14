@@ -1,5 +1,9 @@
 import os
+import sys
 import threading
+
+# Make /ml importable (it sits next to /backend) before any module imports it.
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles

@@ -10,6 +10,8 @@ import threading
 import time
 from typing import Dict, List, Optional
 
+from ml.resources import HEAVY
+
 log = logging.getLogger(__name__)
 
 MODEL_REPO = "Xenova/finbert"  # int8 ONNX export of ProsusAI/finbert
@@ -58,7 +60,8 @@ def _load() -> bool:
             # batches that is wasted memory on a small instance. Disable it and the shape-based planner.
             opts.enable_cpu_mem_arena = False
             opts.enable_mem_pattern = False
-            sess = ort.InferenceSession(model_path, opts, providers=["CPUExecutionProvider"])
+            with HEAVY:
+                sess = ort.InferenceSession(model_path, opts, providers=["CPUExecutionProvider"])
             _id2label = {int(i): l.lower() for i, l in json.load(open(cfg_path))["id2label"].items()}
             _tokenizer, _session = tok, sess
             _failed_at = None
@@ -150,7 +153,11 @@ def score_texts(texts: List[str], keys: Optional[List[str]] = None) -> Dict:
 
     if todo_idx:
         todo_texts = [texts[i] for i in todo_idx]
-        scored = _finbert_scores(todo_texts) if use_finbert else [_lexicon_score(t) for t in todo_texts]
+        if use_finbert:
+            with HEAVY:  # one heavy job at a time (see ml/resources.py)
+                scored = _finbert_scores(todo_texts)
+        else:
+            scored = [_lexicon_score(t) for t in todo_texts]
         for i, s in zip(todo_idx, scored):
             s = {**s, "model": model_name}
             _score_cache[keys[i]] = s
