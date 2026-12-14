@@ -13,8 +13,9 @@ async def get_signal(ticker: str):
         return await asyncio.to_thread(
             compute_signal,
             ticker.upper(),
-            sentiment["avg_score"],
-            sentiment["pct_positive"],
+            # No news -> no sentiment. 0.0 here means "neutral input", not a measured score.
+            sentiment["avg_score"] or 0.0,
+            sentiment["pct_positive"] or 0.0,
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Signal computation failed: {str(e)}")

@@ -1,0 +1,130 @@
+"""Tests for news parsing/dedupe and sentiment scoring.
+
+LABELED is a hand-labeled set of finance sentences written before running the model.
+`test_model_agreement` prints how often each scorer agrees with the labels. Run with
+`pytest -s` to see the numbers. Agreement is expected to be well below 100%.
+"""
+from datetime import datetime, timezone
+
+import pytest
+
+from app.services import news_service, nlp
+from app.services.sentiment_service import build_daily_series, select_spread, summarize
+
+LABELED = [
+    # positive
+    ("Company beat estimates and raised full-year guidance", "positive"),
+    ("Analysts upgrade the stock after record quarterly revenue", "positive"),
+    ("Shares surge as profit tops Wall Street expectations", "positive"),
+    ("Board approves $10 billion share buyback and higher dividend", "positive"),
+    ("Company reduces debt and liabilities ahead of schedule", "positive"),
+    ("FDA approves company's new drug", "positive"),
+    ("Earnings beat estimates as demand stays strong", "positive"),
+    # negative
+    ("Short interest climbs to highest level in two years", "negative"),
+    ("Company issues product recall after safety concerns", "negative"),
+    ("Company faces $2 billion liability from lawsuit over defective product", "negative"),
+    ("Shares plunge after company misses revenue estimates", "negative"),
+    ("Analyst downgrades stock and cuts price target", "negative"),
+    ("Regulators open investigation into accounting practices", "negative"),
+    ("Company announces layoffs and warns of weak demand", "negative"),
+    # neutral
+    ("Company to report quarterly results on Thursday", "neutral"),
+    ("Company schedules annual shareholder meeting for May", "neutral"),
+    ("Company appoints new chief financial officer", "neutral"),
+    ("Company files annual report with the SEC", "neutral"),
+    ("Stock closes unchanged on Tuesday", "neutral"),
+    ("Company to present at industry conference next week", "neutral"),
+]
+
+
+def _agreement(scorer):
+    preds = scorer([t for t, _ in LABELED])
+    hits = sum(p == y for p, (_, y) in zip(preds, LABELED))
+    return hits / len(LABELED), preds
+
+
+def test_lexicon_agreement():
+    rate, _ = _agreement(lambda ts: [nlp._lexicon_score(t)["label"] for t in ts])
+    print(f"\nlexicon fallback agreement with hand labels: {rate:.0%} of {len(LABELED)}")
+    assert rate > 0.4  # sanity floor only; it is a crude word list
+
+
+def test_model_agreement():
+    if not nlp._load():
+        pytest.skip("FinBERT could not be loaded (no network / weights?)")
+    rate, preds = _agreement(lambda ts: [r["label"] for r in nlp.score_texts(ts)["results"]])
+    print(f"\nFinBERT agreement with hand labels: {rate:.0%} of {len(LABELED)}")
+    for p, (t, y) in zip(preds, LABELED):
+        if p != y:
+            print(f"  disagree: expected {y}, got {p}: {t}")
+    assert rate >= 0.6  # well above the 33% chance level; not a claim of accuracy
+
+
+def test_scores_are_cached_per_key():
+    nlp._score_cache.clear()
+    first = nlp.score_texts(["Company beat estimates"], keys=["url-1"])
+    nlp._score_cache["url-1"]["score"] = 123.0  # tamper: a second call must return the cached entry
+    second = nlp.score_texts(["Company beat estimates"], keys=["url-1"])
+    assert second["results"][0]["score"] == 123.0
+    assert first["results"][0]["label"] in {"positive", "neutral", "negative"}
+    nlp._score_cache.clear()
+
+
+def test_dedupe_by_title_ignores_case_and_punctuation():
+    items = [
+        {"title": "Apple beats estimates!", "url": "a", "source": "X", "published_at": ""},
+        {"title": "apple BEATS estimates", "url": "b", "source": "Y", "published_at": ""},
+        {"title": "Apple unveils new phone", "url": "c", "source": "Z", "published_at": ""},
+    ]
+    assert [i["url"] for i in news_service.dedupe(items)] == ["a", "c"]
+
+
+def test_parse_yfinance_new_and_old_shapes():
+    new = {"content": {"title": "T1", "pubDate": "2026-12-10T14:30:00Z",
+                       "canonicalUrl": {"url": "https://x/1"}, "provider": {"displayName": "Reuters"}}}
+    old = {"title": "T2", "link": "https://x/2", "publisher": "CNBC", "providerPublishTime": 1765377000}
+    out = news_service.parse_yfinance_news([new, old, {"content": {"title": "no url"}}])
+    assert [o["title"] for o in out] == ["T1", "T2"]
+    assert out[0]["source"] == "Reuters" and out[0]["published_at"] == "2026-12-10T14:30:00Z"
+    assert out[1]["source"] == "CNBC" and out[1]["published_at"].endswith("Z")
+
+
+def test_parse_google_news_strips_source_suffix():
+    xml = """<?xml version="1.0"?><rss version="2.0"><channel>
+    <item><title>Apple beats estimates - Reuters</title><link>https://g/1</link>
+    <pubDate>Wed, 10 Dec 2026 14:30:00 GMT</pubDate><source url="https://reuters.com">Reuters</source></item>
+    </channel></rss>"""
+    out = news_service.parse_google_news(xml)
+    assert out == [{"title": "Apple beats estimates", "url": "https://g/1", "source": "Reuters",
+                    "published_at": "2026-12-10T14:30:00Z"}]
+
+
+def test_daily_series_averages_per_day_and_drops_old():
+    now = datetime(2026, 12, 14, tzinfo=timezone.utc)
+    hs = [
+        {"published_at": "2026-12-13T10:00:00Z", "score": 0.5},
+        {"published_at": "2026-12-13T12:00:00Z", "score": -0.1},
+        {"published_at": "2026-12-01T12:00:00Z", "score": 0.2},
+        {"published_at": "2026-10-01T12:00:00Z", "score": 0.9},  # outside 30 days
+    ]
+    assert build_daily_series(hs, now) == [
+        {"date": "2026-12-01", "avg_score": 0.2, "count": 1},
+        {"date": "2026-12-13", "avg_score": 0.2, "count": 2},
+    ]
+
+
+def test_summarize_shares_sum_to_100():
+    hs = [{"sentiment": "positive", "score": 0.8}, {"sentiment": "negative", "score": -0.6},
+          {"sentiment": "neutral", "score": 0.0}, {"sentiment": "neutral", "score": 0.0}]
+    s = summarize(hs)
+    assert s["avg_score"] == 0.05
+    assert s["pct_positive"] + s["pct_neutral"] + s["pct_negative"] == pytest.approx(100.0)
+
+
+def test_select_spread_covers_more_days_than_newest_n():
+    items = [{"title": f"d3-{i}", "published_at": f"2026-12-13T{20-i:02d}:00:00Z"} for i in range(5)]
+    items += [{"title": "d2", "published_at": "2026-12-10T10:00:00Z"}, {"title": "d1", "published_at": "2026-12-01T10:00:00Z"}]
+    picked = select_spread(items, 4)
+    assert {p["published_at"][:10] for p in picked} == {"2026-12-13", "2026-12-10", "2026-12-01"}
+    assert [p["published_at"] for p in picked] == sorted((p["published_at"] for p in picked), reverse=True)

@@ -171,13 +171,14 @@ export default function App() {
 
             <div className="section-divider" />
 
-            {/* 3-column grid for lower cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <SentimentSection
-                data={data.sentiment}
-                loading={loading.sentiment}
-                error={errors.sentiment}
-              />
+            {/* Sentiment: full width, it carries a chart and a headline list */}
+            <SentimentSection
+              data={data.sentiment}
+              loading={loading.sentiment}
+              error={errors.sentiment}
+            />
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <MarketSignal
                 data={data.signal}
                 loading={loading.signal}

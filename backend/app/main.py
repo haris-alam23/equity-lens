@@ -1,14 +1,22 @@
 import os
+import threading
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from app.routers import stock, sentiment, signal, predict
+from app.services import nlp
 
 app = FastAPI(
     title="EquityLens — Financial Sentiment & Market Intelligence API",
     version="1.0.0",
 )
+
+@app.on_event("startup")
+def _preload_finbert():
+    # Load FinBERT in the background so the first request doesn't pay the load cost.
+    threading.Thread(target=nlp.preload, daemon=True).start()
+
 
 app.add_middleware(
     CORSMiddleware,

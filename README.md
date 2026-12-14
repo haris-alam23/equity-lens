@@ -47,9 +47,7 @@ source .venv/bin/activate   # Windows: .venv\Scripts\activate
 # Install dependencies
 pip install -r requirements.txt
 
-# Set environment variables (optional — app works without NewsAPI key)
-cp .env.example .env
-# Edit .env and add your NEWS_API_KEY from https://newsapi.org
+# No API keys needed. The first run downloads the FinBERT weights (~440 MB).
 
 # Start the server
 uvicorn app.main:app --reload --port 8000
@@ -90,7 +88,7 @@ python -m ml.train AAPL     # trains on a specific ticker
 | Endpoint | Description |
 |---|---|
 | `GET /api/stock/{ticker}` | Price history + MA5/MA10 |
-| `GET /api/sentiment/{ticker}` | Sentiment score + headlines |
+| `GET /api/sentiment/{ticker}` | FinBERT sentiment for up to 30 recent headlines: all scores, top movers, daily series |
 | `GET /api/signal/{ticker}` | Score 0–100, Bullish/Neutral/Bearish, explanation |
 | `GET /api/predict/{ticker}` | Up/Down prediction + confidence % |
 
@@ -99,7 +97,7 @@ python -m ml.train AAPL     # trains on a specific ticker
 ## Features
 
 - **Price Chart** — 3-month close price with 5-day and 10-day moving averages (Recharts)
-- **Sentiment Analysis** — VADER-based scoring of recent news headlines via NewsAPI; falls back to mock data without a key
+- **Sentiment Analysis** — FinBERT (`ProsusAI/finbert`) scores up to 30 recent headlines from yfinance news and Google News RSS (no API key). If there is no news the UI says so; if FinBERT cannot load, a small word list is used and labeled as such. Run `cd backend && python -m pytest -s` to see how often the model agrees with hand-labeled finance sentences.
 - **Market Signal Score** — 0–100 composite of price momentum + sentiment, with plain-English explanation
 - **ML Prediction** — Random Forest trained on price features; auto-trains on SPY on first use
 - **Dark UI** — Tailwind CSS dark theme with loading skeletons and per-section error handling
@@ -110,7 +108,6 @@ python -m ml.train AAPL     # trains on a specific ticker
 
 | Variable | Required | Description |
 |---|---|---|
-| `NEWS_API_KEY` | Optional | From [newsapi.org](https://newsapi.org) — enables live headlines |
 | `DATABASE_URL` | Optional | PostgreSQL URL for user/watchlist features |
 
-The app works fully without either key (uses yfinance for prices, mock headlines for sentiment).
+No API keys are required. Prices and news come from yfinance and Google News RSS.

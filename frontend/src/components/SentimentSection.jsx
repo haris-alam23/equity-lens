@@ -1,4 +1,4 @@
-import { BarChart, Bar, XAxis, YAxis, Cell, ResponsiveContainer, Tooltip } from 'recharts'
+import { LineChart, Line, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer } from 'recharts'
 import LoadingCard from './LoadingCard'
 
 function scoreColor(score) {
@@ -13,126 +13,142 @@ function scoreLabel(score) {
   return 'Neutral'
 }
 
+const fmt = (n) => `${n > 0 ? '+' : ''}${n.toFixed(2)}`
+
+function timeAgo(iso) {
+  if (!iso) return ''
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)
+  if (days < 1) return 'today'
+  return days === 1 ? '1 day ago' : `${days} days ago`
+}
+
+function HeadlineRow({ h }) {
+  const color = scoreColor(h.score)
+  return (
+    <li className="flex gap-3 py-2">
+      <span className="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0" style={{ background: color }} />
+      <div className="min-w-0 flex-1">
+        {h.url ? (
+          <a
+            href={h.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm text-gray-300 hover:text-white transition-colors leading-snug"
+          >
+            {h.title}
+          </a>
+        ) : (
+          <p className="text-sm text-gray-300 leading-snug">{h.title}</p>
+        )}
+        <p className="text-xs text-gray-600 mt-0.5">
+          {h.source}
+          {h.published_at && ` · ${timeAgo(h.published_at)}`}
+        </p>
+      </div>
+      <div className="text-right shrink-0 font-mono text-xs">
+        <p style={{ color }}>{h.sentiment} {fmt(h.score)}</p>
+        {h.probs && (
+          <p className="text-gray-600" title="FinBERT class probabilities">
+            +{Math.round(h.probs.positive * 100)} / ={Math.round(h.probs.neutral * 100)} / −{Math.round(h.probs.negative * 100)}
+          </p>
+        )}
+      </div>
+    </li>
+  )
+}
+
 export default function SentimentSection({ data, loading, error }) {
   if (loading) return <LoadingCard type="sentiment" />
   if (error) return <ErrorCard message={error} />
   if (!data) return null
 
-  const { avg_score, pct_positive, pct_neutral, pct_negative, headlines } = data
+  if (data.count === 0) {
+    return (
+      <div className="card">
+        <h3 className="text-xs font-semibold tracking-widest mb-3 uppercase" style={{ color: 'rgba(0,255,255,0.7)' }}>
+          News Sentiment
+        </h3>
+        <p className="text-sm text-gray-400">No recent news found for {data.ticker}.</p>
+        <p className="text-xs text-gray-600 mt-1">
+          Sources checked: Yahoo Finance (via yfinance) and Google News. Nothing is shown in place of real headlines.
+        </p>
+      </div>
+    )
+  }
 
-  const barData = [
-    { name: 'Positive', value: pct_positive, color: '#22c55e' },
-    { name: 'Neutral', value: pct_neutral, color: '#f59e0b' },
-    { name: 'Negative', value: pct_negative, color: '#ef4444' },
-  ]
-
+  const { avg_score, pct_positive, pct_neutral, pct_negative, headlines, top_headlines, daily, model, model_note, count } = data
   const color = scoreColor(avg_score)
-  const label = scoreLabel(avg_score)
 
   return (
     <div className="card animate-fade-in-up-3">
-      <h3 className="text-xs font-semibold tracking-widest mb-5 uppercase" style={{ color: 'rgba(0,255,255,0.7)' }}>
-        News Sentiment
-      </h3>
-
-      {/* Score + gauge */}
-      <div className="flex items-center gap-4 mb-6">
-        <div
-          className="w-20 h-20 rounded-full flex items-center justify-center shrink-0"
-          style={{
-            border: `2px solid ${color}`,
-            background: `${color}10`,
-            boxShadow: `0 0 12px ${color}30`,
-          }}
-        >
-          <div className="text-center">
-            <p className="text-xl font-bold font-mono leading-none" style={{ color }}>
-              {avg_score > 0 ? '+' : ''}{avg_score.toFixed(2)}
-            </p>
-          </div>
-        </div>
-        <div>
-          <p className="text-lg font-semibold" style={{ color }}>{label}</p>
-          <p className="text-xs text-gray-500 mt-0.5">Avg sentiment score (−1 to +1)</p>
-          <div className="flex gap-3 mt-2 text-xs font-mono">
-            <span style={{ color: '#22c55e' }}>{pct_positive.toFixed(0)}% pos</span>
-            <span className="text-gray-600">·</span>
-            <span style={{ color: '#ef4444' }}>{pct_negative.toFixed(0)}% neg</span>
-          </div>
-        </div>
+      <div className="flex items-baseline justify-between mb-4 gap-2 flex-wrap">
+        <h3 className="text-xs font-semibold tracking-widest uppercase" style={{ color: 'rgba(0,255,255,0.7)' }}>
+          News Sentiment
+        </h3>
+        <span className="text-xs text-gray-600 font-mono">
+          {count} headlines · {model === 'finbert' ? 'FinBERT (ProsusAI/finbert)' : 'word-list fallback'}
+        </span>
       </div>
 
-      {/* Breakdown bar chart */}
-      <div className="mb-6">
-        <ResponsiveContainer width="100%" height={64}>
-          <BarChart data={barData} layout="vertical" margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-            <XAxis type="number" domain={[0, 100]} hide />
-            <YAxis
-              type="category"
-              dataKey="name"
-              tick={{ fill: '#6b7280', fontSize: 11, fontFamily: 'Inter' }}
-              axisLine={false}
-              tickLine={false}
-              width={58}
-            />
-            <Tooltip
-              formatter={(v) => [`${v.toFixed(1)}%`, '']}
-              contentStyle={{
-                background: '#040C2E',
-                border: '1px solid rgba(99, 102, 241, 0.2)',
-                borderRadius: '8px',
-                fontSize: '12px',
-                boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
-              }}
-              cursor={{ fill: 'rgba(255,255,255,0.03)' }}
-            />
-            <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={14}>
-              {barData.map((entry) => (
-                <Cell key={entry.name} fill={entry.color} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      {model_note && (
+        <p className="text-xs mb-4 px-3 py-2 rounded" style={{ background: 'rgba(245,158,11,0.1)', color: '#f59e0b' }}>
+          {model_note}
+        </p>
+      )}
 
-      {/* Divider */}
-      {headlines?.length > 0 && <div className="section-divider" />}
-
-      {/* Top headlines */}
-      {headlines?.length > 0 && (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* Summary + daily series */}
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: 'rgba(0,255,255,0.5)' }}>
-            Top Headlines
-          </p>
-          <ul className="space-y-3">
-            {headlines.map((h, i) => (
-              <li key={i} className="flex gap-3">
-                <span
-                  className="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0"
-                  style={{ background: scoreColor(h.score), boxShadow: `0 0 4px ${scoreColor(h.score)}` }}
+          <div className="flex items-end gap-6 mb-5">
+            <div>
+              <p className="text-3xl font-bold font-mono leading-none" style={{ color }}>{fmt(avg_score)}</p>
+              <p className="text-xs text-gray-500 mt-1">{scoreLabel(avg_score)} · average score (−1 to +1)</p>
+            </div>
+            <div className="text-xs font-mono space-y-0.5">
+              <p style={{ color: '#22c55e' }}>{pct_positive.toFixed(0)}% positive</p>
+              <p style={{ color: '#f59e0b' }}>{pct_neutral.toFixed(0)}% neutral</p>
+              <p style={{ color: '#ef4444' }}>{pct_negative.toFixed(0)}% negative</p>
+            </div>
+          </div>
+
+          <p className="text-xs text-gray-500 mb-2">Daily average score, last 30 days (days without news are skipped)</p>
+          {daily.length > 1 ? (
+            <ResponsiveContainer width="100%" height={140}>
+              <LineChart data={daily} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                <XAxis dataKey="date" tick={{ fill: '#6b7280', fontSize: 10 }} tickFormatter={(d) => d.slice(5)} axisLine={false} tickLine={false} />
+                <YAxis domain={[-1, 1]} ticks={[-1, 0, 1]} tick={{ fill: '#6b7280', fontSize: 10 }} axisLine={false} tickLine={false} width={28} />
+                <ReferenceLine y={0} stroke="#374151" />
+                <Tooltip
+                  formatter={(v, _n, p) => [`${fmt(v)} (${p.payload.count} headline${p.payload.count === 1 ? '' : 's'})`, 'Avg score']}
+                  contentStyle={{ background: '#040C2E', border: '1px solid #1f2937', borderRadius: 6, fontSize: 12 }}
                 />
-                <div>
-                  {h.url ? (
-                    <a
-                      href={h.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-gray-400 hover:text-white transition-colors leading-snug"
-                    >
-                      {h.title}
-                    </a>
-                  ) : (
-                    <p className="text-sm text-gray-400 leading-snug">{h.title}</p>
-                  )}
-                  <p className="text-xs text-gray-700 mt-0.5 font-mono">
-                    Score: {h.score > 0 ? '+' : ''}{h.score.toFixed(3)}
-                  </p>
-                </div>
-              </li>
-            ))}
+                <Line type="monotone" dataKey="avg_score" stroke="#6366f1" strokeWidth={2} dot={{ r: 2 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-xs text-gray-600">Not enough days with news to draw a trend.</p>
+          )}
+        </div>
+
+        {/* Why this score */}
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-gray-500">
+            Headlines that moved the score most
+          </p>
+          <ul className="divide-y divide-white/5">
+            {top_headlines.map((h) => <HeadlineRow key={h.url || h.title} h={h} />)}
           </ul>
         </div>
-      )}
+      </div>
+
+      <details className="mt-6">
+        <summary className="text-xs text-gray-500 cursor-pointer hover:text-gray-300">
+          All {count} scored headlines
+        </summary>
+        <ul className="divide-y divide-white/5 mt-2">
+          {headlines.map((h) => <HeadlineRow key={h.url || h.title} h={h} />)}
+        </ul>
+      </details>
     </div>
   )
 }
