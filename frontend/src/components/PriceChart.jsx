@@ -94,14 +94,13 @@ export default function PriceChart({ data: initialData, loading: externalLoading
   const [innerLoading, setInnerLoading] = useState(false)
   const [innerError, setInnerError] = useState(null)
 
-  // When external data arrives (initial load), sync it into local state
+  // Mirror the parent's data into local state (local state exists only so the period
+  // buttons can swap in a different range). A new search resets `initialData` to null,
+  // so clear local state too, otherwise a failed search keeps showing the previous ticker.
   useEffect(() => {
-    if (initialData) {
-      setChartData(initialData)
-      setInnerError(null)
-      // Reset period selector to match the default period used on initial search
-      setPeriod('3mo')
-    }
+    setChartData(initialData || null)
+    setInnerError(null)
+    setPeriod('3mo')
   }, [initialData])
 
   const handlePeriodChange = async (newPeriod) => {
