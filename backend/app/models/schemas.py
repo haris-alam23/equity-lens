@@ -25,6 +25,7 @@ class Headline(BaseModel):
     sentiment: str
     score: float
     probs: Optional[Dict[str, float]] = None
+    contribution: Optional[float] = None
 
 
 class DailySentiment(BaseModel):

@@ -4,11 +4,15 @@ import PriceChart from './components/PriceChart'
 import SentimentSection from './components/SentimentSection'
 import MarketSignal from './components/MarketSignal'
 import PredictionCard from './components/PredictionCard'
+import SentimentPriceChart from './components/SentimentPriceChart'
+import Watchlist from './components/Watchlist'
+import CompareView from './components/CompareView'
 import { useStockData } from './hooks/useStockData'
+import { useWatchlist } from './hooks/useWatchlist'
 
 // StatsCard is added by another agent. Import it here once it exists.
 // Wrap in a try/catch at module level via a lazy component pattern.
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 
 const StatsCardLazy = lazy(() =>
   import('./components/StatsCard').catch(() => ({ default: () => null }))
@@ -71,6 +75,9 @@ function HeroEmpty() {
 
 export default function App() {
   const { data, loading, errors, activeTicker, isAnyLoading, hasResults, search } = useStockData()
+  const watchlist = useWatchlist()
+  const [view, setView] = useState('research')
+  const openTicker = (t) => { setView('research'); search(t) }
 
   return (
     <div className="min-h-screen">
@@ -119,6 +126,26 @@ export default function App() {
           <SearchBar onSearch={search} isLoading={isAnyLoading} />
         </div>
 
+        {/* View switch */}
+        <div className="flex gap-6 mb-5 border-b border-white/10" role="tablist">
+          {[['research', 'Research'], ['compare', 'Compare']].map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={view === id}
+              onClick={() => setView(id)}
+              className={`pb-2 text-sm ${view === id ? 'text-white border-b-2 border-indigo-400' : 'text-gray-500 hover:text-gray-300'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {view === 'compare' && <CompareView watchlist={watchlist} />}
+
+        {view === 'research' && (<>
+        <Watchlist list={watchlist.list} onSelect={openTicker} onRemove={watchlist.remove} />
+
         {/* Active ticker badge */}
         {activeTicker && (
           <div className="flex items-center gap-2.5 mb-7 animate-fade-in-up-1">
@@ -140,6 +167,16 @@ export default function App() {
             {isAnyLoading && (
               <span className="text-xs text-gray-700 animate-pulse ml-1">Analyzing...</span>
             )}
+            <button
+              onClick={() => watchlist.toggle(activeTicker)}
+              aria-pressed={watchlist.has(activeTicker)}
+              disabled={!watchlist.has(activeTicker) && watchlist.full}
+              className="ml-2 text-xs px-2 py-0.5 rounded text-gray-300 hover:text-white disabled:opacity-40"
+              style={{ border: '1px solid rgba(255,255,255,0.15)' }}
+              title={watchlist.full && !watchlist.has(activeTicker) ? 'Watchlist is full (20)' : ''}
+            >
+              {watchlist.has(activeTicker) ? '★ Watching' : '☆ Watch'}
+            </button>
           </div>
         )}
 
@@ -169,6 +206,9 @@ export default function App() {
               </Suspense>
             </div>
 
+            {/* Sentiment over time, against price */}
+            <SentimentPriceChart stock={data.stock} sentiment={data.sentiment} loading={loading.stock || loading.sentiment} />
+
             <div className="section-divider" />
 
             {/* Sentiment: full width, it carries a chart and a headline list */}
@@ -192,6 +232,7 @@ export default function App() {
             </div>
           </div>
         )}
+        </>)}
       </main>
 
       {/* Footer */}

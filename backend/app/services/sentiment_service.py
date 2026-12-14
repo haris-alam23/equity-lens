@@ -95,6 +95,8 @@ def _analyze_sync(ticker: str) -> Dict[str, Any]:
             "sentiment": s["label"],
             "score": s["score"],
             "probs": s["probs"],
+            # This headline's share of the average: score / number of headlines. They sum to avg_score.
+            "contribution": round(s["score"] / len(items), 4),
         }
         for i, s in zip(items, scored["results"])
     ]

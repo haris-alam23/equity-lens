@@ -1,4 +1,3 @@
-import { LineChart, Line, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer } from 'recharts'
 import LoadingCard from './LoadingCard'
 
 function scoreColor(score) {
@@ -47,6 +46,11 @@ function HeadlineRow({ h }) {
       </div>
       <div className="text-right shrink-0 font-mono text-xs">
         <p style={{ color }}>{h.sentiment} {fmt(h.score)}</p>
+        {h.contribution != null && (
+          <p className="text-gray-500" title="This headline's share of the average: score ÷ number of headlines">
+            {h.contribution > 0 ? '+' : ''}{h.contribution.toFixed(3)} to avg
+          </p>
+        )}
         {h.probs && (
           <p className="text-gray-600" title="FinBERT class probabilities">
             +{Math.round(h.probs.positive * 100)} / ={Math.round(h.probs.neutral * 100)} / −{Math.round(h.probs.negative * 100)}
@@ -76,7 +80,7 @@ export default function SentimentSection({ data, loading, error }) {
     )
   }
 
-  const { avg_score, pct_positive, pct_neutral, pct_negative, headlines, top_headlines, daily, model, model_note, count } = data
+  const { avg_score, pct_positive, pct_neutral, pct_negative, headlines, top_headlines, model, model_note, count } = data
   const color = scoreColor(avg_score)
 
   return (
@@ -111,29 +115,16 @@ export default function SentimentSection({ data, loading, error }) {
             </div>
           </div>
 
-          <p className="text-xs text-gray-500 mb-2">Daily average score, last 30 days (days without news are skipped)</p>
-          {daily.length > 1 ? (
-            <ResponsiveContainer width="100%" height={140}>
-              <LineChart data={daily} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                <XAxis dataKey="date" tick={{ fill: '#6b7280', fontSize: 10 }} tickFormatter={(d) => d.slice(5)} axisLine={false} tickLine={false} />
-                <YAxis domain={[-1, 1]} ticks={[-1, 0, 1]} tick={{ fill: '#6b7280', fontSize: 10 }} axisLine={false} tickLine={false} width={28} />
-                <ReferenceLine y={0} stroke="#374151" />
-                <Tooltip
-                  formatter={(v, _n, p) => [`${fmt(v)} (${p.payload.count} headline${p.payload.count === 1 ? '' : 's'})`, 'Avg score']}
-                  contentStyle={{ background: '#040C2E', border: '1px solid #1f2937', borderRadius: 6, fontSize: 12 }}
-                />
-                <Line type="monotone" dataKey="avg_score" stroke="#6366f1" strokeWidth={2} dot={{ r: 2 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          ) : (
-            <p className="text-xs text-gray-600">Not enough days with news to draw a trend.</p>
-          )}
+          <p className="text-xs text-gray-500 leading-relaxed">
+            The average is the mean of {count} headline scores. Each score is P(positive) − P(negative) from the
+            model. The daily series is drawn against price in the chart above.
+          </p>
         </div>
 
         {/* Why this score */}
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-gray-500">
-            Headlines that moved the score most
+            Why this score: headlines that moved it most
           </p>
           <ul className="divide-y divide-white/5">
             {top_headlines.map((h) => <HeadlineRow key={h.url || h.title} h={h} />)}

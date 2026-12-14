@@ -114,6 +114,18 @@ def test_daily_series_averages_per_day_and_drops_old():
     ]
 
 
+def test_contributions_sum_to_average(monkeypatch):
+    from app.services import sentiment_service as ss
+    items = [{"title": f"t{i}", "url": f"u{i}", "source": "S", "published_at": f"2026-12-{10 + i}T00:00:00Z"} for i in range(4)]
+    monkeypatch.setattr(ss.news_service, "fetch_news", lambda t: {"company_name": "X", "items": items})
+    scores = [0.9, -0.5, 0.1, 0.0]
+    monkeypatch.setattr(ss.nlp, "score_texts", lambda texts, keys=None: {"model": "finbert", "results": [
+        {"label": "positive", "score": s, "probs": None} for s in scores]})
+    out = ss._analyze_sync("X")
+    assert sum(h["contribution"] for h in out["headlines"]) == pytest.approx(out["avg_score"], abs=1e-3)
+    assert out["top_headlines"][0]["score"] == 0.9
+
+
 def test_summarize_shares_sum_to_100():
     hs = [{"sentiment": "positive", "score": 0.8}, {"sentiment": "negative", "score": -0.6},
           {"sentiment": "neutral", "score": 0.0}, {"sentiment": "neutral", "score": 0.0}]
