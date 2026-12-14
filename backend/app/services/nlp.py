@@ -17,6 +17,7 @@ MODEL_FILES = ("onnx/model_int8.onnx", "tokenizer.json", "config.json")
 BATCH_SIZE = 16
 MAX_LENGTH = 64
 RETRY_AFTER_SECONDS = 300
+SCORE_CACHE_MAX = 1500
 
 _lock = threading.Lock()
 _session = None
@@ -53,6 +54,10 @@ def _load() -> bool:
             tok.enable_padding()  # pad each batch to its longest sequence
             opts = ort.SessionOptions()
             opts.intra_op_num_threads = 2
+            # The CPU arena keeps the largest buffers ever requested; with variable-length headline
+            # batches that is wasted memory on a small instance. Disable it and the shape-based planner.
+            opts.enable_cpu_mem_arena = False
+            opts.enable_mem_pattern = False
             sess = ort.InferenceSession(model_path, opts, providers=["CPUExecutionProvider"])
             _id2label = {int(i): l.lower() for i, l in json.load(open(cfg_path))["id2label"].items()}
             _tokenizer, _session = tok, sess
@@ -150,6 +155,8 @@ def score_texts(texts: List[str], keys: Optional[List[str]] = None) -> Dict:
             s = {**s, "model": model_name}
             _score_cache[keys[i]] = s
             results[i] = s
+        while len(_score_cache) > SCORE_CACHE_MAX:  # oldest first; keeps memory bounded
+            _score_cache.pop(next(iter(_score_cache)))
 
     used = "finbert" if all(r["model"] == "finbert" for r in results) else "lexicon"
     return {"model": used if results else model_name, "results": results}

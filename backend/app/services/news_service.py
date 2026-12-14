@@ -128,6 +128,7 @@ def get_company_name(ticker: str) -> Optional[str]:
 
 _news_cache: Dict[str, Any] = {}
 NEWS_TTL_SECONDS = 600
+NEWS_CACHE_MAX = 12
 
 
 def fetch_news(ticker: str) -> Dict[str, Any]:
@@ -144,4 +145,6 @@ def fetch_news(ticker: str) -> Dict[str, Any]:
     # Don't cache empty results: they are usually a transient source failure.
     if items:
         _news_cache[ticker] = (time.time(), result)
+        while len(_news_cache) > NEWS_CACHE_MAX:  # oldest first; keeps memory bounded
+            _news_cache.pop(next(iter(_news_cache)))
     return result

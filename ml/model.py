@@ -95,6 +95,16 @@ _locks: Dict[str, threading.Lock] = {}
 _cache: Dict[str, Any] = {}
 
 
+CACHE_MAX = 8  # models kept in memory; others reload from disk
+
+
+def _put(ticker: str, value) -> None:
+    _cache.pop(ticker, None)
+    _cache[ticker] = value
+    while len(_cache) > CACHE_MAX:
+        _cache.pop(next(iter(_cache)))
+
+
 def _fresh(meta: Dict[str, Any]) -> bool:
     try:
         age = datetime.now(timezone.utc) - datetime.fromisoformat(meta["trained_at"])
@@ -116,11 +126,11 @@ def _load_or_train(ticker: str):
                 meta = json.load(f)
             if _fresh(meta):
                 with open(mp, "rb") as f:
-                    _cache[ticker] = (pickle.load(f), meta)
+                    _put(ticker, (pickle.load(f), meta))
                 return _cache[ticker]
         meta = train_model(ticker)
         with open(_path(ticker, "model"), "rb") as f:
-            _cache[ticker] = (pickle.load(f), meta)
+            _put(ticker, (pickle.load(f), meta))
         return _cache[ticker]
 
 

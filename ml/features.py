@@ -132,6 +132,7 @@ def drop_incomplete_bar(hist: pd.DataFrame, now: Optional[datetime] = None) -> p
 
 _hist_cache: Dict[Tuple[str, str], Tuple[float, pd.DataFrame]] = {}
 HIST_TTL = 900
+HIST_CACHE_MAX = 12
 
 
 def fetch_history(ticker: str, period: str = "5y") -> pd.DataFrame:
@@ -144,4 +145,6 @@ def fetch_history(ticker: str, period: str = "5y") -> pd.DataFrame:
         raise ValueError(f"No price data found for ticker '{ticker}'.")
     hist = hist[["Close", "Volume"]].dropna()
     _hist_cache[key] = (time.time(), hist)
+    while len(_hist_cache) > HIST_CACHE_MAX:  # oldest first; keeps memory bounded
+        _hist_cache.pop(next(iter(_hist_cache)))
     return hist
