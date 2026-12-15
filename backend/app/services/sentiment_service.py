@@ -1,12 +1,15 @@
 import asyncio
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
 from app.services import news_service, nlp
+from app.services.relevance import company_aliases, names_company
 
-MAX_HEADLINES = 30
+# Up to 8 a day so one busy day can't crowd out the rest; 100 bounds the work per stock.
+MAX_HEADLINES = 100
+MAX_PER_DAY = 8
 WINDOW_DAYS = 30
 TOP_N = 5
 # Days are US market days, the calendar the price data uses. Grouping by UTC would file
@@ -61,7 +64,7 @@ def summarize(headlines: List[Dict]) -> Dict[str, float]:
     }
 
 
-def select_spread(items: List[Dict], n: int) -> List[Dict]:
+def select_spread(items: List[Dict], n: int, per_day: Optional[int] = None) -> List[Dict]:
     """Pick up to n items spread across days: newest from each day in turn, so a busy
     news day can't crowd out the rest of the 30-day window. Result is newest first."""
     by_day = defaultdict(list)
@@ -70,7 +73,7 @@ def select_spread(items: List[Dict], n: int) -> List[Dict]:
     days = sorted(by_day, reverse=True)
     picked: List[Dict] = []
     depth = 0
-    while len(picked) < n and any(len(by_day[d]) > depth for d in days):
+    while len(picked) < n and depth != per_day and any(len(by_day[d]) > depth for d in days):
         for d in days:
             if len(by_day[d]) > depth and len(picked) < n:
                 picked.append(by_day[d][depth])
@@ -80,9 +83,20 @@ def select_spread(items: List[Dict], n: int) -> List[Dict]:
 
 def _analyze_sync(ticker: str) -> Dict[str, Any]:
     news = news_service.fetch_news(ticker)
-    items = select_spread(news["items"], MAX_HEADLINES)
+    aliases = company_aliases(ticker, news["company_name"])
+    # Without a company name a ticker-only match would drop nearly everything and look like
+    # "no news", so in that case nothing is filtered and the response says so.
+    checked = bool(aliases)
+    named = [i for i in news["items"] if names_company(i["title"], ticker, aliases)] if checked else news["items"]
+    items = select_spread(named, MAX_HEADLINES, MAX_PER_DAY)
 
-    base = {"ticker": ticker, "company_name": news["company_name"]}
+    base = {
+        "ticker": ticker,
+        "company_name": news["company_name"],
+        "relevance_checked": checked,
+        "left_out": len(news["items"]) - len(named),
+        "missing_sources": news.get("missing", []),
+    }
     if not items:
         return {
             **base,
@@ -96,7 +110,7 @@ def _analyze_sync(ticker: str) -> Dict[str, Any]:
             "headlines": [],
             "top_headlines": [],
             "daily": [],
-            "message": "No recent news found",
+            "message": "No recent headlines name this company" if news["items"] else "No recent news found",
         }
 
     scored = nlp.score_texts([i["title"] for i in items], keys=[i["url"] or i["title"] for i in items])

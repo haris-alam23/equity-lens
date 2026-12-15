@@ -55,6 +55,8 @@ export default function Home({ watchlist, onOpen, filter = '' }) {
               pending={pending > 0}
               failed={rows.filter((r) => r.news.error).map((r) => r.ticker)}
               fallback={rows.some((r) => r.news.data?.model === 'lexicon')}
+              partial={rows.filter((r) => r.news.data?.missing_sources?.length).map((r) => r.ticker)}
+              unchecked={rows.filter((r) => r.news.data?.relevance_checked === false).map((r) => r.ticker)}
             />
           )}
         </section>

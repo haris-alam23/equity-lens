@@ -20,7 +20,8 @@ async def get_sentiment(ticker: str):
         return await _cache.get_or_compute(
             t,
             lambda: get_sentiment_analysis(t),
-            cache_if=lambda r: r["count"] > 0,  # an empty result is often a transient source problem
+            # an empty or partial result is often a transient source problem
+            cache_if=lambda r: r["count"] > 0 and not r["missing_sources"],
         )
     except NewsUnavailable as e:
         raise HTTPException(status_code=503, detail=str(e))

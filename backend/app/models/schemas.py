@@ -40,6 +40,9 @@ class SentimentResponse(BaseModel):
     model: Optional[str] = None
     model_note: Optional[str] = None
     count: int
+    relevance_checked: bool = True  # False when the company name couldn't be looked up
+    left_out: int = 0  # headlines dropped because they don't name the company
+    missing_sources: List[str] = []  # news sources that failed, so fewer headlines than usual
     avg_score: Optional[float] = None
     pct_positive: Optional[float] = None
     pct_neutral: Optional[float] = None

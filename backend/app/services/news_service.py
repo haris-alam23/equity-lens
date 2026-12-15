@@ -133,13 +133,16 @@ def get_company_name(ticker: str) -> Optional[str]:
 
 _news_cache: Dict[str, Any] = {}
 NEWS_TTL_SECONDS = 600
+PARTIAL_TTL_SECONDS = 120  # one source failed: try again sooner, but don't hammer it
 NEWS_CACHE_MAX = 12
 
 
 def fetch_news(ticker: str) -> Dict[str, Any]:
-    """Return {company_name, items} with deduped items, newest first. Cached 10 minutes."""
+    """Return {company_name, items, missing} with deduped items, newest first.
+
+    `missing` names the sources that failed. Cached 10 minutes, or 2 if a source failed."""
     hit = _news_cache.get(ticker)
-    if hit and time.time() - hit[0] < NEWS_TTL_SECONDS:
+    if hit and time.time() - hit[0] < (PARTIAL_TTL_SECONDS if hit[1]["missing"] else NEWS_TTL_SECONDS):
         return hit[1]
 
     company = get_company_name(ticker)
@@ -148,7 +151,8 @@ def fetch_news(ticker: str) -> Dict[str, Any]:
     if not items and any(src is None for src in sources):
         raise NewsUnavailable("News sources could not be reached, so sentiment is unknown. Try again in a minute.")
     items.sort(key=lambda i: i["published_at"], reverse=True)
-    result = {"company_name": company, "items": items}
+    missing = [n for n, src in zip(("Yahoo Finance", "Google News"), sources) if src is None]
+    result = {"company_name": company, "items": items, "missing": missing}
     # Don't cache empty results: they are usually a transient source failure.
     if items:
         _news_cache[ticker] = (time.time(), result)

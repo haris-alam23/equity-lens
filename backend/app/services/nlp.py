@@ -19,7 +19,7 @@ MODEL_FILES = ("onnx/model_int8.onnx", "tokenizer.json", "config.json")
 BATCH_SIZE = 16
 MAX_LENGTH = 64
 RETRY_AFTER_SECONDS = 300
-SCORE_CACHE_MAX = 1500
+SCORE_CACHE_MAX = 3000  # a full watchlist of 20 is about 2,000 headlines
 
 _lock = threading.Lock()
 _session = None

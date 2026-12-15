@@ -8,7 +8,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.services import news_service, nlp
+from app.services import news_service, nlp, sentiment_service
+from app.services.relevance import company_aliases, names_company
 from app.services.sentiment_service import build_daily_series, select_spread, summarize
 
 LABELED = [
@@ -149,3 +150,60 @@ def test_daily_series_uses_new_york_days():
         {"published_at": "2026-12-14T15:00:00Z", "score": 0.2},
     ]
     assert build_daily_series(hs, now) == [{"date": "2026-12-14", "avg_score": -0.1, "count": 2}]
+
+
+@pytest.mark.parametrize("ticker,name,title,expected", [
+    ("AAPL", "Apple Inc.", "$500,000 Put Into QYLD in 2014 Has Paid Out $583,357 in Monthly Checks", False),
+    ("AAPL", "Apple Inc.", "Apple margin pressure and memory costs are temporary", True),
+    ("AAPL", "Apple Inc.", "Pineapple growers post record profit", False),
+    ("MSFT", "Microsoft Corporation", "Wall Street makes bold call on Anthropic stock after 46% rally", False),
+    ("NVDA", "NVIDIA Corporation", "Asia stocks fall as chipmakers slide, AI concerns outweigh Oracle beat", False),
+    ("NVDA", "NVIDIA Corporation", "Elon Musk calls Nvidia's chips the best", True),
+    ("JPM", "JP Morgan Chase & Co.", "JPMorgan faces new defamation claim", True),
+    ("KO", "Coca-Cola Company (The)", "Coca-Cola raises its dividend again", True),
+    ("GOOGL", "Alphabet Inc.", "Google wins appeal", True),
+    ("AMZN", "Amazon.com, Inc.", "Amazon adds 800 jobs", True),
+    ("PLTR", "Palantir Technologies Inc.", "Palantir wins army contract", True),
+    ("GM", "General Motors Company", "General strike halts French rail", False),
+    ("F", "Ford Motor Company", "Plan F: what to do if rates rise", False),
+    ("F", "Ford Motor Company", "Automaker (F) lifts outlook", True),
+])
+def test_headline_names_company(ticker, name, title, expected):
+    assert names_company(title, ticker, company_aliases(ticker, name)) is expected
+
+
+def test_unknown_company_name_is_not_filtered(monkeypatch):
+    items = [{"title": "Widgets firm beats estimates", "url": "u", "source": "S", "published_at": "2026-12-13T10:00:00Z"}]
+    monkeypatch.setattr(news_service, "fetch_news", lambda t: {"company_name": None, "items": items})
+    monkeypatch.setattr(nlp, "score_texts", lambda texts, keys=None: {
+        "model": "finbert", "results": [{"label": "positive", "score": 0.5, "probs": None} for _ in texts]})
+    out = sentiment_service._analyze_sync("ZZZ")
+    assert out["count"] == 1 and out["relevance_checked"] is False and out["left_out"] == 0
+
+
+def test_only_off_topic_news_is_reported_as_such(monkeypatch):
+    items = [{"title": "Markets close lower", "url": "u", "source": "S", "published_at": "2026-12-13T10:00:00Z"}]
+    monkeypatch.setattr(news_service, "fetch_news", lambda t: {"company_name": "Apple Inc.", "items": items})
+    out = sentiment_service._analyze_sync("AAPL")
+    assert out["count"] == 0 and out["left_out"] == 1 and out["message"] == "No recent headlines name this company"
+
+
+def test_select_spread_caps_each_day():
+    items = [{"title": f"a{i}", "published_at": f"2026-12-13T{23 - i:02d}:00:00Z"} for i in range(12)]
+    items.append({"title": "b", "published_at": "2026-12-01T10:00:00Z"})
+    picked = select_spread(items, 100, per_day=8)
+    assert len(picked) == 9 and picked[-1]["title"] == "b"
+
+
+def test_failed_source_is_named_not_hidden(monkeypatch):
+    item = {"title": "Apple rises", "url": "u", "source": "S", "published_at": "2026-12-13T10:00:00Z"}
+    monkeypatch.setattr(news_service, "_news_cache", {})
+    monkeypatch.setattr(news_service, "get_company_name", lambda t: "Apple Inc.")
+    monkeypatch.setattr(news_service, "fetch_yfinance_news", lambda t: [item])
+    monkeypatch.setattr(news_service, "fetch_google_news", lambda t, c: None)
+    assert news_service.fetch_news("AAPL")["missing"] == ["Google News"]
+
+
+@pytest.mark.parametrize("title,expected", [("KO Stock Slides 80 Cents", True), ("Fighter wins by KO in round two", False)])
+def test_two_letter_ticker_before_stock(title, expected):
+    assert names_company(title, "KO", company_aliases("KO", "Coca-Cola Company (The)")) is expected

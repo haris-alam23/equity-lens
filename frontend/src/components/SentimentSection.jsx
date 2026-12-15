@@ -73,7 +73,7 @@ export default function SentimentSection({ data, loading, error, onRetry }) {
         <h3 className="text-xs font-semibold tracking-widest mb-3 uppercase" style={{ color: 'var(--accent)' }}>
           News Sentiment
         </h3>
-        <p className="text-sm text-mute">No recent news found for {data.ticker}.</p>
+        <p className="text-sm text-mute">{data.message} ({data.ticker}).</p>
         <p className="text-xs text-mute mt-1">
           Sources checked: Yahoo Finance (via yfinance) and Google News. Nothing is shown in place of real headlines.
         </p>
@@ -120,6 +120,16 @@ export default function SentimentSection({ data, loading, error, onRetry }) {
             The average is the mean of {count} headline scores. Each score is P(positive) − P(negative) from the
             model. The daily series is drawn against price in the chart above.
           </p>
+          <p className="text-xs text-mute leading-relaxed mt-2">
+            {data.relevance_checked
+              ? `Only headlines that name the company or ticker are counted, up to 8 a day. ${data.left_out} that didn’t were left out.`
+              : 'The company name couldn’t be looked up, so these headlines weren’t checked for relevance.'}
+          </p>
+          {data.missing_sources?.length > 0 && (
+            <p className="text-xs text-neg leading-relaxed mt-2">
+              {data.missing_sources.join(' and ')} didn’t answer, so this rests on fewer headlines than usual.
+            </p>
+          )}
         </div>
 
         {/* Why this score */}
