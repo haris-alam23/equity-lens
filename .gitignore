@@ -21,3 +21,6 @@ dist/
 # Vite
 frontend/.env
 frontend/dist/
+
+# Made by the Docker build
+backend/score_seed.json

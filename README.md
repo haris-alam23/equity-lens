@@ -84,9 +84,12 @@ It is tuned for a small free server (Render's free plan: 512 MB of memory and 0.
 
 - The server answers about 11 to 14 seconds after it starts.
 - Prices come back in 2 to 5 seconds. Scoring one stock's news takes 18 to 25 seconds, and all five default stocks about two minutes.
-- Memory peaked at 384 MB in that run, and at 392 to 395 MB in a heavier test of 18 stocks plus 8 three-stock comparisons (no CPU limit, 30 headlines, stand-in news).
+- At build time the Docker image scores the current headlines of the five default stocks and saves the scores by headline text; the server loads them at start. News is still fetched live, and only headlines not in that file are scored. With a fresh image, "Score the news" for the five default stocks took 11 to 13 seconds instead of 102 to 124. The benefit fades as the image ages, because newer headlines are not in the file: roughly 80% of the headlines are covered after a day, 57% after a week, none after a month. A saved score is for that exact text, so it never goes wrong, it just stops helping.
+- Memory peaked at 384 MB in the run above, and at 392 to 395 MB in a heavier test of 18 stocks plus 8 three-stock comparisons (no CPU limit, 30 headlines, stand-in news). With the seed file, the same scoring run peaked at 290 to 317 MB.
 
 A free server sleeps when idle. The first request after that takes about a minute, and the site shows "Waking up the server" while it waits.
+
+The seed step cannot fail the build: a news source that is down just means fewer scores are saved. Docker reuses a cached layer for a step whose text has not changed, so the step names two build arguments, `RENDER_GIT_COMMIT` (Render sets this variable for each deploy, and passes service environment variables to Docker builds as build arguments) and `CACHE_BUST`. A new commit or a new `CACHE_BUST` value runs the step again. To force a fresh seed without a new commit, change `CACHE_BUST` in the service's environment, or use "Clear build cache & deploy". Locally: `docker build --build-arg CACHE_BUST=$(date +%s) .`
 
 To host the frontend separately (for example on Vercel, with `frontend/` as the root), set `VITE_API_URL` to the backend's address.
 

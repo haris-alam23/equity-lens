@@ -43,6 +43,15 @@ RUN python -m compileall -q backend/app ml
 
 WORKDIR /app/backend
 
+# Score the default stocks' current headlines once, at build time, and save the scores. At startup
+# the server loads them, so "Score the news" only has to score headlines it hasn't seen.
+# The step can't fail the build. The two ARGs change the step's text, so a cached layer from an
+# earlier build isn't reused: RENDER_GIT_COMMIT changes with every commit (Render passes service
+# environment variables as build args), CACHE_BUST is for forcing it by hand.
+ARG RENDER_GIT_COMMIT=none
+ARG CACHE_BUST=none
+RUN echo "score seed for commit $RENDER_GIT_COMMIT, bust $CACHE_BUST" && (timeout 300 python scripts/build_score_cache.py; echo "score seed step ended with code $?")
+
 EXPOSE 8000
 
 # One worker only: the model and caches live in process memory, and the memory budget is small.

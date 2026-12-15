@@ -1,10 +1,13 @@
 """Headline sentiment: FinBERT (ProsusAI/finbert, int8 ONNX export) with a small finance word-list fallback.
 
 score = P(positive) - P(negative), in [-1, 1]. Label is the model's argmax class.
-Scores are cached per URL (or per normalized title when there is no URL) so the same
-headline is never scored twice.
+Scores are cached by headline text, so the same headline is never scored twice, whichever
+source or URL it came from. The cache can be filled at startup from a file made at build time
+(see services/score_seed.py); a score depends only on the text and the model, so it stays valid.
 """
+import json
 import logging
+import os
 import re
 import threading
 import time
@@ -16,6 +19,9 @@ log = logging.getLogger(__name__)
 
 MODEL_REPO = "Xenova/finbert"  # int8 ONNX export of ProsusAI/finbert
 MODEL_FILES = ("onnx/model_int8.onnx", "tokenizer.json", "config.json")
+# Identifies the exact model a saved score came from. A file made with another model is ignored.
+MODEL_ID = f"{MODEL_REPO}:{MODEL_FILES[0]}"
+SEED_PATH = os.environ.get("SCORE_SEED_PATH") or os.path.join(os.path.dirname(__file__), "..", "..", "score_seed.json")
 BATCH_SIZE = 8
 MAX_LENGTH = 64
 RETRY_AFTER_SECONDS = 300
@@ -80,6 +86,49 @@ def preload() -> None:
     _load()
 
 
+def seed_cache(path: str = SEED_PATH) -> int:
+    """Load scores saved at build time into the cache. Returns how many were loaded.
+
+    A missing, unreadable or mismatched file loads nothing and is not an error: the app just
+    scores everything live."""
+    try:
+        with open(path) as f:
+            saved = json.load(f)
+        if saved.get("model") != MODEL_ID:
+            log.warning("score seed ignored: made with %r, this server uses %r", saved.get("model"), MODEL_ID)
+            return 0
+        entries = saved["scores"].items()
+    except FileNotFoundError:
+        return 0
+    except (OSError, ValueError, KeyError, AttributeError) as exc:
+        log.warning("score seed could not be read: %s", exc)
+        return 0
+    loaded = 0
+    for text, s in entries:
+        try:
+            if loaded >= SCORE_CACHE_MAX // 2:  # leave room for live scores
+                break
+            label, score, probs = s["label"], float(s["score"]), s.get("probs")
+            if label not in ("positive", "neutral", "negative") or not -1 <= score <= 1 or not isinstance(text, str):
+                continue
+            _score_cache.setdefault(text, {"label": label, "score": score, "probs": probs, "model": "finbert"})
+            loaded += 1
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+    log.info("score seed: %d headline scores loaded", loaded)
+    return loaded
+
+
+def export_scores(texts: List[str]) -> Dict[str, Dict]:
+    """The cached FinBERT scores for these texts, in the form seed_cache reads."""
+    out = {}
+    for t in texts:
+        s = _score_cache.get(t)
+        if s and s["model"] == "finbert":
+            out[t] = {"label": s["label"], "score": s["score"], "probs": s["probs"]}
+    return out
+
+
 # ── Fallback: tiny finance word list (used only if FinBERT cannot load) ─────────────
 POSITIVE_WORDS = {
     "beat", "beats", "surge", "surges", "soar", "soars", "jump", "jumps", "rally", "rallies",
@@ -137,8 +186,9 @@ def _finbert_scores(texts: List[str]) -> List[Dict]:
 def score_texts(texts: List[str], keys: Optional[List[str]] = None) -> Dict:
     """Score texts. Returns {"model": "finbert"|"lexicon", "results": [...]} aligned with `texts`.
 
-    `keys` are cache keys (URLs); defaults to the text itself. Cached entries keep the
-    model they were scored with, so a fallback score is never presented as FinBERT.
+    `keys` are cache keys; they default to the text itself, which is what callers should use.
+    Cached entries keep the model they were scored with, so a fallback score is never
+    presented as FinBERT.
     """
     keys = keys or texts
     use_finbert = _load()
@@ -154,6 +204,7 @@ def score_texts(texts: List[str], keys: Optional[List[str]] = None) -> Dict:
         else:
             todo_idx.append(i)
 
+    log.info("scoring: %d new headlines, %d already cached", len(todo_idx), len(texts) - len(todo_idx))
     if todo_idx:
         todo_texts = [texts[i] for i in todo_idx]
         if use_finbert:

@@ -105,13 +105,19 @@ def pick_headlines(items: List[Dict], now: datetime, n: int = MAX_HEADLINES, rec
     return sorted(picked, key=lambda i: i["published_at"], reverse=True)
 
 
-def _analyze_sync(ticker: str) -> Dict[str, Any]:
+def relevant_news(ticker: str):
+    """Fetch news and keep the headlines that name the company. Returns (news, named, checked)."""
     news = news_service.fetch_news(ticker)
     aliases = company_aliases(ticker, news["company_name"])
     # Without a company name a ticker-only match would drop nearly everything and look like
     # "no news", so in that case nothing is filtered and the response says so.
     checked = bool(aliases)
     named = [i for i in news["items"] if names_company(i["title"], ticker, aliases)] if checked else news["items"]
+    return news, named, checked
+
+
+def _analyze_sync(ticker: str) -> Dict[str, Any]:
+    news, named, checked = relevant_news(ticker)
     items = pick_headlines(named, datetime.now(timezone.utc))
 
     base = {
@@ -137,7 +143,7 @@ def _analyze_sync(ticker: str) -> Dict[str, Any]:
             "message": "No recent headlines name this company" if news["items"] else "No recent news found",
         }
 
-    scored = nlp.score_texts([i["title"] for i in items], keys=[i["url"] or i["title"] for i in items])
+    scored = nlp.score_texts([i["title"] for i in items])
     headlines = [
         {
             "title": i["title"],

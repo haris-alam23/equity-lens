@@ -19,6 +19,7 @@ app = FastAPI(
 
 @app.on_event("startup")
 def _preload_finbert():
+    nlp.seed_cache()  # scores saved at build time; a few KB, so done before serving
     # Load FinBERT in the background so the first request doesn't pay the load cost.
     threading.Thread(target=nlp.preload, daemon=True).start()
 
