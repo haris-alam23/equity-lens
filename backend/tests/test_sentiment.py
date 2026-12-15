@@ -10,7 +10,7 @@ import pytest
 
 from app.services import news_service, nlp, sentiment_service
 from app.services.relevance import company_aliases, names_company
-from app.services.sentiment_service import build_daily_series, select_spread, summarize
+from app.services.sentiment_service import build_daily_series, pick_headlines, select_spread, summarize
 
 LABELED = [
     # positive
@@ -207,3 +207,40 @@ def test_failed_source_is_named_not_hidden(monkeypatch):
 @pytest.mark.parametrize("title,expected", [("KO Stock Slides 80 Cents", True), ("Fighter wins by KO in round two", False)])
 def test_two_letter_ticker_before_stock(title, expected):
     assert names_company(title, "KO", company_aliases("KO", "Coca-Cola Company (The)")) is expected
+
+
+def _stamped(hours_ago_list, now):
+    from datetime import timedelta
+    return [
+        {"title": f"h{i}", "url": f"u{i}", "source": "s", "published_at": (now - timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        for i, h in enumerate(sorted(hours_ago_list))
+    ]
+
+
+def test_pick_headlines_reserves_slots_for_the_last_24_hours():
+    from datetime import datetime, timezone
+
+    now = datetime(2026, 12, 15, 15, 0, tzinfo=timezone.utc)
+    # 20 headlines in the last 24 h, then 2 a day for 29 older days
+    items = _stamped([h * 1.0 for h in range(1, 21)] + [24 * d + k for d in range(2, 31) for k in (0.5, 5)], now)
+    picked = pick_headlines(items, now, n=30, recent_slots=6)
+    recent = [p for p in picked if p["title"] in {f"h{i}" for i in range(20)}]
+    assert len(picked) == 30 and len(recent) == 6
+    assert len({p["url"] for p in picked}) == 30
+
+
+def test_pick_headlines_gives_unused_slots_back_to_the_last_24_hours():
+    from datetime import datetime, timezone
+
+    now = datetime(2026, 12, 15, 15, 0, tzinfo=timezone.utc)
+    items = _stamped([h * 1.0 for h in range(1, 21)] + [60, 80, 100], now)  # only 3 older headlines
+    picked = pick_headlines(items, now, n=30, recent_slots=6)
+    assert len(picked) == 23  # nothing is dropped when there is room
+
+
+def test_pick_headlines_handles_unreadable_dates():
+    from datetime import datetime, timezone
+
+    now = datetime(2026, 12, 15, 15, 0, tzinfo=timezone.utc)
+    items = [{"title": "x", "url": "u", "source": "s", "published_at": ""}]
+    assert pick_headlines(items, now) == items

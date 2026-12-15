@@ -7,9 +7,10 @@ from zoneinfo import ZoneInfo
 from app.services import news_service, nlp
 from app.services.relevance import company_aliases, names_company
 
-# 30 per stock keeps scoring time and memory low enough for a 0.1 CPU, 512 MB server. They are
-# picked one day at a time, newest first; the daily cap stops one busy day filling the set.
+# 30 per stock keeps scoring time and memory low enough for a 0.1 CPU, 512 MB server. Older days
+# are picked one day at a time, newest first; the daily cap stops one busy day filling the set.
 MAX_HEADLINES = 30
+RECENT_SLOTS = 6  # of those, up to this many are kept for the last 24 hours, so "today" has more than one headline
 MAX_PER_DAY = 8
 WINDOW_DAYS = 30
 TOP_N = 5
@@ -82,6 +83,28 @@ def select_spread(items: List[Dict], n: int, per_day: Optional[int] = None) -> L
     return sorted(picked, key=lambda i: i["published_at"], reverse=True)
 
 
+def pick_headlines(items: List[Dict], now: datetime, n: int = MAX_HEADLINES, recent_slots: int = RECENT_SLOTS) -> List[Dict]:
+    """Choose up to n headlines: the newest few from the last 24 hours, the rest spread across earlier days.
+
+    Slots the older days can't fill go back to the last 24 hours, so a stock with little history keeps its news.
+    Result is newest first."""
+    cutoff = now - timedelta(hours=24)
+
+    def is_recent(it):
+        dt = _parse(it["published_at"])
+        if dt is not None and dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt is not None and cutoff <= dt <= now
+
+    recent = [i for i in items if is_recent(i)]  # items arrive newest first
+    older = [i for i in items if not is_recent(i)]
+    reserved = recent[:recent_slots]
+    picked = reserved + select_spread(older, n - len(reserved), MAX_PER_DAY)
+    if len(picked) < n:
+        picked += recent[len(reserved): len(reserved) + n - len(picked)]
+    return sorted(picked, key=lambda i: i["published_at"], reverse=True)
+
+
 def _analyze_sync(ticker: str) -> Dict[str, Any]:
     news = news_service.fetch_news(ticker)
     aliases = company_aliases(ticker, news["company_name"])
@@ -89,7 +112,7 @@ def _analyze_sync(ticker: str) -> Dict[str, Any]:
     # "no news", so in that case nothing is filtered and the response says so.
     checked = bool(aliases)
     named = [i for i in news["items"] if names_company(i["title"], ticker, aliases)] if checked else news["items"]
-    items = select_spread(named, MAX_HEADLINES, MAX_PER_DAY)
+    items = pick_headlines(named, datetime.now(timezone.utc))
 
     base = {
         "ticker": ticker,

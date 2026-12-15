@@ -23,7 +23,7 @@ The watchlist and alerts are stored in your browser. A first visit starts with A
 
 - Headlines come from Yahoo Finance (via `yfinance`) and Google News RSS.
 - Only headlines that name the company or ticker are counted. This is a simple name match: a passing mention counts, and a headline naming only a product or a person is missed.
-- Up to 30 headlines per stock, picked one day at a time across about 30 days, so most days rest on one or two. This keeps the app fast enough for a small free server.
+- Up to 30 headlines per stock: up to 6 from the last 24 hours, the rest picked one day at a time across about 30 days, so most older days rest on one or two. This keeps the app fast enough for a small free server.
 - They are scored by FinBERT (`ProsusAI/finbert`, int8 ONNX export, CPU). Score = P(positive) − P(negative), from −1 to +1. Most headlines score as neutral, so averages sit near zero.
 - Days are New York dates, the same calendar as prices.
 - If there is no news the app says so. If a source fails, it says the result rests on fewer headlines. If FinBERT cannot load, a small word list is used and labeled.
