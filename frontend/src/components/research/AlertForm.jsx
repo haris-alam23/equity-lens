@@ -27,7 +27,7 @@ export default function AlertForm({ ticker, watchlist, onDone }) {
       <p className="w-full text-sm text-mute">
         {blocked
           ? 'Your watchlist is full (20). Remove a stock first.'
-          : 'Also adds the stock to your watchlist. Checked only while the page is open. No email or push.'}
+          : 'Also adds the stock to your watchlist. Checked while Home is open and visible, every few minutes. No pop-up, email or push.'}
       </p>
     </form>
   )

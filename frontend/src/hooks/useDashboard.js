@@ -6,6 +6,7 @@ const store = new Map() // ticker -> { price, news }, each { data, error, loadin
 const listeners = new Set()
 let version = 0
 const TTL = { price: 5 * 60 * 1000, news: 10 * 60 * 1000 }
+const CHECK_EVERY = 60 * 1000 // how often an open page looks for anything older than its TTL
 
 function patch(ticker, kind, value) {
   const entry = store.get(ticker) || {}
@@ -48,6 +49,27 @@ export function useDashboard(tickers) {
     for (const t of tickers) {
       load(t, 'price')
       load(t, 'news')
+    }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keep an open page current, so alerts can fire while it is being watched. Nothing is
+  // fetched from a hidden tab; coming back to it refreshes whatever went stale.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return
+      for (const t of tickers) {
+        for (const kind of ['price', 'news']) {
+          const cur = store.get(t)?.[kind]
+          // a failed fetch also waits out the TTL here, so an outage isn't hammered
+          if (cur && Date.now() - cur.at >= TTL[kind]) load(t, kind)
+        }
+      }
+    }
+    const timer = setInterval(refresh, CHECK_EVERY)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
     }
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
 

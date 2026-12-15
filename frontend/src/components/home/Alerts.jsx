@@ -38,7 +38,7 @@ export default function Alerts({ rows, today }) {
   return (
     <>
       <h3>Alerts</h3>
-      <p className="sub">Saved in this browser and checked only while this page is open. No email or push.</p>
+      <p className="sub">Saved in this browser. Checked while this page is open and visible: prices about every 5 minutes, news every 10. No pop-up, email or push.</p>
       {alerts.length > 0 && (
         <ul className="alerts">
           {alerts.map((a) => {
