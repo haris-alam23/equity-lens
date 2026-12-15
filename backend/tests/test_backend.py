@@ -129,3 +129,25 @@ def test_model_summary_serves_saved_metrics_only(monkeypatch, tmp_path):
 
     monkeypatch.setattr(predict, "METRICS_FILE", str(tmp_path / "missing.json"))
     assert client.get("/api/model-summary").status_code == 503
+
+
+def test_stock_skips_days_with_no_price(monkeypatch):
+    import pandas as pd
+
+    from app.services import stock_service
+
+    class FakeTicker:
+        info = {}
+
+        def __init__(self, t):
+            pass
+
+        def history(self, period):
+            idx = pd.bdate_range("2026-11-02", periods=20)
+            df = pd.DataFrame({"Close": [float(100 + i) for i in range(20)], "Volume": [1000] * 20}, index=idx)
+            df.iloc[0] = [float("nan"), 0]
+            return df
+
+    monkeypatch.setattr(stock_service.yf, "Ticker", FakeTicker)
+    out = stock_service.get_stock_data("UNH")
+    assert len(out["prices"]) == 19 and out["prices"][0]["close"] == 101

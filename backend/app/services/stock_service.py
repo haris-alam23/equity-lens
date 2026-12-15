@@ -34,6 +34,9 @@ def get_stock_data(ticker: str, period: str = "3mo") -> Dict[str, Any]:
     """Fetch historical price data, compute moving averages, volume, RSI, and key stats."""
     stock = yf.Ticker(ticker)
     hist = stock.history(period=period)
+    # Yahoo sometimes returns a day with no prices (seen on a dividend date). A blank value
+    # can't be sent as JSON and would fail the whole request.
+    hist = hist.dropna(subset=["Close"])
 
     if hist.empty:
         raise ValueError(f"No price data found for ticker '{ticker}'. Check the symbol and try again.")
