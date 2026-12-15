@@ -13,9 +13,11 @@ function Logo() {
   )
 }
 
-export default function Header({ page, onSearch }) {
+export default function Header({ page, onSearch, onType }) {
   const [query, setQuery] = useState('')
   const input = useRef(null)
+
+  useEffect(() => setQuery(''), [page])
 
   // "/" focuses the search box, unless the person is already typing somewhere.
   useEffect(() => {
@@ -35,6 +37,7 @@ export default function Header({ page, onSearch }) {
     const t = query.trim().toUpperCase()
     if (!t) return
     setQuery('')
+    onType?.('')
     input.current?.blur()
     onSearch(t)
   }
@@ -62,7 +65,7 @@ export default function Header({ page, onSearch }) {
           ref={input}
           aria-label="Find a stock by ticker"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value); onType?.(e.target.value) }}
           placeholder="Find a ticker, e.g. AAPL"
           autoComplete="off"
           spellCheck={false}

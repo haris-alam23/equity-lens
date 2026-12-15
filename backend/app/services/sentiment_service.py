@@ -2,12 +2,16 @@ import asyncio
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List
+from zoneinfo import ZoneInfo
 
 from app.services import news_service, nlp
 
 MAX_HEADLINES = 30
 WINDOW_DAYS = 30
 TOP_N = 5
+# Days are US market days, the calendar the price data uses. Grouping by UTC would file
+# evening news in New York under tomorrow.
+MARKET_TZ = ZoneInfo("America/New_York")
 
 FALLBACK_NOTE = (
     "FinBERT could not be loaded on the server, so these scores come from a small finance "
@@ -22,14 +26,24 @@ def _parse(ts: str):
         return None
 
 
+def market_day(ts: str):
+    """The New York calendar date (YYYY-MM-DD) of a timestamp, or None if unreadable."""
+    dt = _parse(ts)
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(MARKET_TZ).date().isoformat()
+
+
 def build_daily_series(headlines: List[Dict], now: datetime) -> List[Dict]:
-    """Average score per calendar day (UTC) over the last 30 days. Days with no news are omitted."""
+    """Average score per New York calendar day over the last 30 days. Days with no news are omitted."""
     cutoff = now - timedelta(days=WINDOW_DAYS)
     by_day = defaultdict(list)
     for h in headlines:
         dt = _parse(h["published_at"])
         if dt and dt >= cutoff:
-            by_day[dt.date().isoformat()].append(h["score"])
+            by_day[market_day(h["published_at"])].append(h["score"])
     return [
         {"date": d, "avg_score": round(sum(v) / len(v), 3), "count": len(v)}
         for d, v in sorted(by_day.items())
@@ -52,7 +66,7 @@ def select_spread(items: List[Dict], n: int) -> List[Dict]:
     news day can't crowd out the rest of the 30-day window. Result is newest first."""
     by_day = defaultdict(list)
     for it in items:  # items arrive newest first
-        by_day[it["published_at"][:10]].append(it)
+        by_day[market_day(it["published_at"]) or ""].append(it)
     days = sorted(by_day, reverse=True)
     picked: List[Dict] = []
     depth = 0

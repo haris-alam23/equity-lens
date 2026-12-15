@@ -117,3 +117,15 @@ def test_dividend_yield_is_not_multiplied_again(monkeypatch):
 
     monkeypatch.setattr(stock_service.yf, "Ticker", FakeTicker)
     assert stock_service.get_stock_data("MSFT")["stats"]["dividend_yield"] == 0.89
+
+
+def test_model_summary_serves_saved_metrics_only(monkeypatch, tmp_path):
+    from app.routers import predict
+
+    client = TestClient(app)
+    body = client.get("/api/model-summary").json()
+    assert len(body["tickers"]) == 12 and body["generated_at"]
+    assert all(0 < t["accuracy"] < 1 and 0 < t["baseline_accuracy"] < 1 for t in body["tickers"])
+
+    monkeypatch.setattr(predict, "METRICS_FILE", str(tmp_path / "missing.json"))
+    assert client.get("/api/model-summary").status_code == 503

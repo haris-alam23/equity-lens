@@ -1,13 +1,66 @@
-import Watchlist from '../components/Watchlist'
+import { useState } from 'react'
+import { useDashboard } from '../hooks/useDashboard'
+import { lastDays } from '../lib/format'
+import { DAYS, alignPrices, storyOfTheDay, recentHeadlines } from '../lib/dashboard'
+import OverviewChart from '../components/home/OverviewChart'
+import NewsFeed from '../components/home/NewsFeed'
+import WatchPanel from '../components/home/WatchPanel'
+import ModelCheck from '../components/home/ModelCheck'
 
-// Placeholder until stage 2 (chart, watchlist panel, news feed, model section).
-export default function Home({ watchlist, onOpen }) {
+export default function Home({ watchlist, onOpen, filter = '' }) {
+  const { entry, retry } = useDashboard(watchlist.list)
+  const [pointed, setPointed] = useState(null)
+  const [day, setDay] = useState(null)
+  const days = lastDays(DAYS)
+
+  const rows = watchlist.list.map((ticker) => {
+    const e = entry(ticker)
+    const price = e.price || { loading: true }
+    const news = e.news || { loading: true }
+    return { ticker, price, news, name: price.data?.company_name || ticker }
+  })
+  const q = filter.trim().toLowerCase()
+  const shown = rows.filter((r) => !q || r.ticker.toLowerCase().includes(q) || r.name.toLowerCase().includes(q))
+
+  const series = rows.flatMap((r) => {
+    const aligned = r.price.data && alignPrices(r.price.data.prices, days)
+    return aligned ? [{ ticker: r.ticker, ...aligned }] : []
+  })
+  const pending = rows.filter((r) => !r.news.data && !r.news.error).length
+  const story = storyOfTheDay(rows.map((r) => ({ ...r, news: r.news.data })))
+  const active = rows.some((r) => r.ticker === pointed) ? pointed : story.ticker || watchlist.list[0]
+  const priceWait = rows.some((r) => !r.price.data && !r.price.error)
+
   return (
-    <div className="space-y-5">
-      <h1 className="title">Your stocks</h1>
-      <p className="text-mute">The dashboard is being rebuilt. For now, open a stock from your watchlist or look one up.</p>
-      <Watchlist list={watchlist.list} onSelect={onOpen} onRemove={watchlist.remove} />
-      <a className="btn-solid" href="#research">Go to Research</a>
-    </div>
+    <>
+      <div className="dash">
+        <section className="main" aria-labelledby="overview-title">
+          <h1 className="title" id="overview-title">Your stocks, last 30 days</h1>
+          <p className="ovl">
+            {rows.length === 0 ? 'Add a stock to your watchlist to start.'
+              : pending ? `Reading the news for your stocks… ${rows.length - pending} of ${rows.length} done.`
+              : rows.every((r) => r.news.error) ? 'News couldn’t load, so there is no story for today.'
+              : <>{story.who && <b>{story.who}</b>}{story.text}{rows.some((r) => r.news.error) ? ' Some news couldn’t load.' : ''}</>}
+          </p>
+          {series.length > 0 ? (
+            <OverviewChart days={days} series={series} active={active} day={day} onDay={setDay} />
+          ) : (
+            rows.length > 0 && (
+              <div className="chart"><p className="py-16 text-center text-mute">{priceWait ? 'Loading prices…' : 'Prices are unavailable right now.'}</p></div>
+            )
+          )}
+          {rows.length > 0 && (
+            <NewsFeed
+              items={recentHeadlines(rows.map((r) => ({ ticker: r.ticker, news: r.news.data })))}
+              pending={pending > 0}
+              failed={rows.filter((r) => r.news.error).map((r) => r.ticker)}
+              fallback={rows.some((r) => r.news.data?.model === 'lexicon')}
+            />
+          )}
+        </section>
+        <WatchPanel rows={rows} shown={shown} days={days} day={day} active={active} onPoint={setPointed} onOpen={onOpen} watchlist={watchlist} retry={retry} />
+      </div>
+      <ModelCheck />
+    </>
   )
 }

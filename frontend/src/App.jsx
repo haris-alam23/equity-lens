@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react'
 import Header from './components/Header'
 import ErrorBoundary from './components/ErrorBoundary'
 import CompareView from './components/CompareView'
@@ -15,6 +16,10 @@ export default function App() {
   const stockData = useStockData()
   const watchlist = useWatchlist()
 
+  // What's typed in the header search filters the watchlist while on Home.
+  const [filter, setFilter] = useState('')
+  useEffect(() => setFilter(''), [page])
+
   const openTicker = (ticker) => {
     saveRecent(withRecent(loadRecent(), ticker))
     stockData.search(ticker)
@@ -23,13 +28,13 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <Header page={page} onSearch={openTicker} />
+      <Header page={page} onSearch={openTicker} onType={setFilter} />
 
       <main className="wrap pb-14">
         {/* keyed by page so an error on one page doesn't stick to the next */}
         <ErrorBoundary key={page}>
           {page === 'landing' && <Landing />}
-          {page === 'home' && <Home watchlist={watchlist} onOpen={openTicker} />}
+          {page === 'home' && <Home watchlist={watchlist} onOpen={openTicker} filter={filter} />}
           {page === 'research' && <Research stockData={stockData} watchlist={watchlist} onOpen={openTicker} />}
           {page === 'compare' && (
             <div className="space-y-6">

@@ -140,3 +140,12 @@ def test_select_spread_covers_more_days_than_newest_n():
     picked = select_spread(items, 4)
     assert {p["published_at"][:10] for p in picked} == {"2026-12-13", "2026-12-10", "2026-12-01"}
     assert [p["published_at"] for p in picked] == sorted((p["published_at"] for p in picked), reverse=True)
+
+
+def test_daily_series_uses_new_york_days():
+    now = datetime(2026, 12, 15, 4, 0, tzinfo=timezone.utc)
+    hs = [
+        {"published_at": "2026-12-15T01:30:00Z", "score": -0.4},  # 8:30 pm on the 14th in New York
+        {"published_at": "2026-12-14T15:00:00Z", "score": 0.2},
+    ]
+    assert build_daily_series(hs, now) == [{"date": "2026-12-14", "avg_score": -0.1, "count": 2}]

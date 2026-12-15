@@ -13,6 +13,8 @@ export const fetchStock = (ticker, period = '3mo') => api.get(`/stock/${encodeUR
 export const fetchSentiment = (ticker) => api.get(`/sentiment/${encodeURIComponent(ticker)}`)
 export const fetchPrediction = (ticker) => api.get(`/predict/${encodeURIComponent(ticker)}`)
 
+export const fetchModelSummary = () => api.get('/model-summary')
+
 // A message a person can act on, whatever went wrong.
 export function errorMessage(err) {
   const detail = err?.response?.data?.detail
