@@ -13,7 +13,7 @@ Live demo: https://equity-lens-ai.vercel.app/
 - **Home** – your watchlist's 30-day price changes on one chart, today's news score and a 30-day color strip for each stock, the biggest headlines of the last 24 hours, and alerts. Prices load first; the news is scored when you press "Score the news", because scoring is slow on a small server.
 - **Research** – one stock: price with daily news mood underneath, three plain-language summary lines, every scored headline (filter good or bad), key numbers, and the model's test results.
 
-Key numbers: the 52-week range, average daily volume (over the year) and dividend yield (dividends paid in the last 12 months over the price) are worked out from a year of daily prices. "None" means no dividend was paid in that year; "Not available" means it could not be worked out. Market size and P/E come from Yahoo's company details. If Yahoo doesn't answer, as can happen from a hosted server, they show "Not available", the server logs the real error, and `stats.details_error` in `/api/stock/{ticker}` names it.
+Key numbers: the 52-week range, average daily volume (over the year) and dividend yield (dividends paid in the last 12 months over the price) are worked out from a year of daily prices. "None" means no dividend was paid in that year; "Not available" means it could not be worked out. Market size and P/E come from Yahoo's company details. If Yahoo doesn't answer, as can happen from a hosted server, they show "Not available", the server logs the real error, and `stats.details_error` in `/api/stock/{ticker}` names it. If `SEC_CONTACT_EMAIL` is set, the gaps are filled from SEC filings and labeled as estimates: market size is the shares outstanding on the latest filing's cover page (up to about three months old, adjusted for later stock splits) times today's price, and P/E is the price over diluted earnings per share for the last 12 months. Companies that report shares per class (such as Alphabet) get no market size, and funds get neither.
 - **Compare** – two or three stocks: 3-month % change, news strips on the same days, and a side-by-side table.
 
 ![Research: price, daily news mood and headlines](docs/screenshots/research.png)
@@ -100,6 +100,7 @@ To host the frontend separately (for example on Vercel, with `frontend/` as the 
 | `VITE_API_URL` | frontend build | Backend address, if hosted separately |
 | `RATE_LIMIT_PER_MIN` | backend | API calls per client per minute (default 120) |
 | `RATE_LIMIT_HEAVY_PER_MIN` | backend | Sentiment and prediction calls per minute (default 40) |
+| `SEC_CONTACT_EMAIL` | backend | Optional. An address the SEC can reach you at. When set, market size and P/E are estimated from SEC filings if Yahoo's company details don't load. It is sent to the SEC with every request, so set it as a server environment variable and never commit it. |
 
 ## API
 

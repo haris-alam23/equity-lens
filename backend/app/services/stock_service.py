@@ -4,7 +4,7 @@ from typing import Any, Dict, Optional
 import pandas as pd
 import yfinance as yf
 
-from app.services import yahoo_info
+from app.services import sec_edgar, yahoo_info
 
 log = logging.getLogger(__name__)
 
@@ -77,6 +77,36 @@ def year_stats(full: pd.DataFrame, current_price: float) -> Dict[str, Any]:
     return out
 
 
+def _splits(full: pd.DataFrame):
+    if "Stock Splits" not in full.columns:
+        return []
+    s = full["Stock Splits"].fillna(0)
+    return [(d.date(), float(r)) for d, r in s[s > 0].items()]
+
+
+def fill_from_sec(stats: Dict[str, Any], ticker: str, price: float, full: pd.DataFrame) -> Optional[Dict[str, Any]]:
+    """Fill market size, P/E and EPS from SEC filings, only for what Yahoo's details left empty.
+
+    Returns what was used, for the page to label, or None when nothing came from the SEC. With
+    Yahoo's details loaded, or no SEC contact set, the SEC is not contacted at all."""
+    if not sec_edgar.enabled() or (stats["market_cap"] is not None and stats["pe_ratio"] is not None):
+        return None
+    f = sec_edgar.fundamentals(ticker, price, _splits(full))
+    used = []
+    if stats["market_cap"] is None and f["market_cap"] is not None:
+        stats["market_cap"] = _format_market_cap(f["market_cap"])
+        used.append("market_cap")
+    if stats["pe_ratio"] is None and f["pe_ratio"] is not None:
+        stats["pe_ratio"] = f["pe_ratio"]
+        used.append("pe_ratio")
+    if stats["eps"] is None and f["eps"] is not None:
+        stats["eps"] = f["eps"]  # a negative figure is what lets the page say "Not profitable"
+        used.append("eps")
+    if not used and not f["error"]:
+        return None
+    return {"used": used, "shares_as_of": f["shares_as_of"], "eps_end": f["eps_end"], "eps_basis": f["eps_basis"], "error": f["error"]}
+
+
 def get_stock_data(ticker: str, period: str = "3mo") -> Dict[str, Any]:
     """Fetch a year of price history, compute moving averages, volume, RSI, and key stats."""
     stock = yf.Ticker(ticker)
@@ -126,6 +156,8 @@ def get_stock_data(ticker: str, period: str = "3mo") -> Dict[str, Any]:
         # rate-limited server is visible in the API response and not only in the logs.
         "details_error": details_error,
     }
+
+    stats["sec"] = fill_from_sec(stats, ticker, current_price, full)
 
     return {
         "ticker": ticker.upper(),
