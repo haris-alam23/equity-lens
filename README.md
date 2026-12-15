@@ -1,115 +1,114 @@
-# EquityLens — Financial Sentiment & Market Intelligence Platform
+# EquityLens
 
-A full-stack MVP combining real-time stock data, news sentiment analysis, and ML predictions into a single, clean interface.
+See what the news says about your stocks. EquityLens scores recent headlines with a finance language model, lines up a month of news mood beside the price, and says plainly when its own forecast is no better than guessing.
 
-Access it here: https://equity-lens-ai.vercel.app/
----
+A stock research project: FastAPI backend, React frontend, scikit-learn model. No paid API keys. For education only, not financial advice.
 
-## Project Structure
+Live demo: https://equity-lens-ai.vercel.app/
 
-```
-equityLens/
-├── backend/          FastAPI API server
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── routers/  stock · sentiment · predict
-│   │   ├── services/ stock_service · news_service · nlp · sentiment_service
-│   │   └── models/   schemas.py (Pydantic)
-│   ├── requirements.txt
-│   └── .env.example
-├── frontend/         React + Vite + Tailwind
-│   └── src/
-│       ├── App.jsx
-│       ├── components/
-│       ├── hooks/    useStockData.js
-│       └── api/      client.js
-├── ml/               Scikit-learn model
-│   ├── features.py   Feature engineering
-│   ├── features.py   One feature function used by training and live prediction
-│   ├── evaluate.py   Walk-forward validation, baseline, verdict
-│   ├── model.py      Train + predict
-│   └── train.py      CLI training script
-└── database/
-    └── schema.sql    PostgreSQL schema
-```
+![Home: every watchlist stock on one chart, with daily news scores](docs/screenshots/home.png)
 
----
+## What it does
 
-## Running Locally
+- **Home** – your watchlist's 30-day price changes on one chart, today's news score and a 30-day color strip for each stock, the biggest headlines of the last 24 hours, and alerts.
+- **Research** – one stock: price with daily news mood underneath, three plain-language summary lines, every scored headline (filter good or bad), key numbers, and the model's test results.
+- **Compare** – two or three stocks: 3-month % change, news strips on the same days, and a side-by-side table.
 
-### 1. Backend
+![Research: price, daily news mood and headlines](docs/screenshots/research.png)
+![Compare: price change and news mood for three stocks](docs/screenshots/compare.png)
+
+The watchlist and alerts are stored in your browser. A first visit starts with AAPL, MSFT, NVDA, TSLA and JPM. Alerts are checked only while Home is open and visible (prices about every 5 minutes, news every 10). There is no email, push or pop-up.
+
+## News sentiment
+
+- Headlines come from Yahoo Finance (via `yfinance`) and Google News RSS.
+- Only headlines that name the company or ticker are counted. This is a simple name match: a passing mention counts, and a headline naming only a product or a person is missed.
+- Up to 100 headlines per stock, at most 8 a day, over about 30 days.
+- They are scored by FinBERT (`ProsusAI/finbert`, int8 ONNX export, CPU). Score = P(positive) − P(negative), from −1 to +1. Most headlines score as neutral, so averages sit near zero.
+- Days are New York dates, the same calendar as prices.
+- If there is no news the app says so. If a source fails, it says the result rests on fewer headlines. If FinBERT cannot load, a small word list is used and labeled.
+
+**Check against hand labels:** on 20 finance sentences labeled before running the model, FinBERT agreed on 15 and the word list on 18. That set is too small and too keyword-heavy to rank them. FinBERT's misses include reading "short interest climbs to a two-year high" as positive. Run `python -m pytest -s -k agreement` in `backend/` to reproduce.
+
+News sentiment is **not** an input to the forecast model: there is no history of it to train on.
+
+## The forecast model
+
+- **Predicts:** whether the next trading day's close will be higher than today's.
+- **How:** one Random Forest (100 trees) per ticker on 7 price and volume features, trained on the first request.
+- **Test:** 5-fold walk-forward validation. It trains on the past and is scored on days it has not seen, about 1,035 test days per ticker.
+- **Baseline:** always guess the most common direction.
+- **Result:** on 12 tickers (SPY, AAPL, MSFT, NVDA, TSLA, JPM, XOM, PFE, KO, AMZN, GOOGL, WMT) mean accuracy was **50.4%** against a **51.7%** baseline. **No ticker showed a reliable edge.** A gap under about 3 points is within noise.
+- Adding RSI, MACD, volume change and market return did not help out of sample, so they are not used.
+- **Limits:** daily direction is close to a coin flip. Fees, slippage and changing market conditions are ignored.
+
+Saved results are in [`ml/metrics_basket.json`](ml/metrics_basket.json), measured on 14 December 2026.
+
+## Run it locally
+
+Needs Python 3.11 or 3.12 and Node 20 or newer.
 
 ```bash
+# backend
 cd backend
-
-# Create and activate virtual env
-python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-
-# Install dependencies
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-
-# No API keys needed. The first run downloads the FinBERT int8 ONNX model (~110 MB).
-
-# Start the server
 uvicorn app.main:app --reload --port 8000
 ```
 
-API docs available at: http://localhost:8000/docs
-
----
-
-### 2. Frontend
+The first run downloads the FinBERT model (about 110 MB). API docs are at http://localhost:8000/docs.
 
 ```bash
+# frontend, in a second terminal
 cd frontend
-
 npm install
 npm run dev
 ```
 
-App available at: http://localhost:5173
-
----
-
-### 3. ML Model (optional pre-training)
-
-The model auto-trains on first prediction request. To pre-train manually:
+Open http://localhost:5173.
 
 ```bash
-# From the project root
-cd backend
-python -m ml.train          # trains on SPY (default)
-python -m ml.train AAPL     # trains on a specific ticker
+# tests
+cd backend && python -m pytest
+
+# optional: train and evaluate from the command line, run from the repo root
+backend/.venv/bin/python -m ml.train AAPL
 ```
 
----
+## Deploy
 
-## API Endpoints
+The `Dockerfile` builds the frontend and backend into one image that serves both, and downloads the model at build time. It runs one worker on purpose: the model and caches live in memory. Under a test load in a 512 MB container it peaked at about 435 MB.
 
-| Endpoint | Description |
-|---|---|
-| `GET /api/stock/{ticker}` | Price history + MA5/MA10 |
-| `GET /api/sentiment/{ticker}` | FinBERT sentiment for up to 30 recent headlines: all scores, top movers, daily series |
-| `GET /api/predict/{ticker}` | Next-day direction output plus walk-forward accuracy, baseline and test days |
+To host the frontend separately (for example on Vercel, with `frontend/` as the root), set `VITE_API_URL` to the backend's address.
 
----
-
-## Features
-
-- **Price Chart** — 3-month close price with 5-day and 10-day moving averages (Recharts)
-- **Sentiment Analysis** — FinBERT (`ProsusAI/finbert`, int8 ONNX export, ~110 MB, CPU) scores up to 30 recent headlines from yfinance news and Google News RSS (no API key). If there is no news the UI says so; if FinBERT cannot load, a small word list is used and labeled as such. Run `cd backend && python -m pytest -s` to see how often the model agrees with hand-labeled finance sentences.
-- **Signal breakdown** — momentum, news sentiment and the model verdict shown side by side, deliberately not blended into one score
-- **Caching and rate limits** — in-memory caches (prices 60 s, predictions 5 min, sentiment up to 20 min, since headlines and results are each cached for 10) and per-client limits of 120 API calls a minute, 40 of them sentiment/prediction (`RATE_LIMIT_PER_MIN`, `RATE_LIMIT_HEAVY_PER_MIN`)
-- **ML Prediction** — one Random Forest per ticker on price/volume features, trained on the first request (about 3 s). Accuracy is measured with 5-fold walk-forward validation (about 1,000 test days) and compared to an always-predict-the-majority-class baseline. On the 12 tickers tested (`ml/metrics_basket.json`) the model has **no reliable edge over the baseline**: mean accuracy 50.4% vs 51.7% baseline. The UI shows that verdict rather than hiding it. Sentiment is not a model input.
-- **Dark UI** — Tailwind CSS dark theme with loading skeletons and per-section error handling
-
----
-
-## Environment Variables
-
-| Variable | Required | Description |
+| Variable | Where | Purpose |
 |---|---|---|
-| `DATABASE_URL` | Optional | PostgreSQL URL for user/watchlist features |
+| `VITE_API_URL` | frontend build | Backend address, if hosted separately |
+| `RATE_LIMIT_PER_MIN` | backend | API calls per client per minute (default 120) |
+| `RATE_LIMIT_HEAVY_PER_MIN` | backend | Sentiment and prediction calls per minute (default 40) |
 
-No API keys are required. Prices and news come from yfinance and Google News RSS.
+## API
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/stock/{ticker}?period=3mo` | Prices, moving averages, volume, RSI, key numbers |
+| `GET /api/sentiment/{ticker}` | Scored headlines, averages, daily series |
+| `GET /api/predict/{ticker}` | Next-day lean with walk-forward accuracy and baseline |
+| `GET /api/model-summary` | Saved test results for the 12 tickers |
+| `GET /healthz` | Health check |
+
+Results are cached in memory: prices 60 seconds, predictions 5 minutes, sentiment up to 20 minutes.
+
+## Layout
+
+```
+backend/   FastAPI app (app/), tests, model download script
+frontend/  React + Vite + Tailwind (src/pages, src/components, src/hooks, src/lib)
+ml/        features, walk-forward evaluation, training, saved results
+docs/      screenshots
+```
+
+## Not built yet
+
+SEC filings, a company-name search, accounts, and any look back at what prices did after bad news days (that needs a saved history of daily sentiment).
