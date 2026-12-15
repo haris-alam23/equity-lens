@@ -51,7 +51,15 @@ export default function KeyNumbers({ stock }) {
           <p className="sub">{s.range_partial ? `The lowest and highest price since ${day(s.range_from)}, the first day of price history, and where it is now` : 'The lowest and highest price in the past year, and where it is now'}</p>
         </>
       )}
-      {s.details_error && (
+      {s.sec?.used?.length > 0 && (
+        <p className="sub mt-4">
+          Estimated from SEC filings: {[
+            s.sec.used.includes('market_cap') && s.sec.shares_as_of && `shares outstanding as of ${day(s.sec.shares_as_of)}, times today’s price`,
+            s.sec.used.some((u) => u !== 'market_cap') && s.sec.eps_end && `earnings per share for the ${s.sec.eps_basis === 'fiscal year' ? 'fiscal year' : '12 months'} ended ${day(s.sec.eps_end)}`,
+          ].filter(Boolean).join('; ')}.
+        </p>
+      )}
+      {s.details_error && !s.sec?.used?.length && (
         <p className="sub mt-4">Yahoo’s company details didn’t load, so market size and P/E are not available.</p>
       )}
       <p className="sub mt-4">
