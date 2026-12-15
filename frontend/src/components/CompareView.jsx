@@ -5,10 +5,10 @@ import LoadingCard from './LoadingCard'
 import { EmptyCard } from './StateCard'
 import Watchlist from './Watchlist'
 
-const COLORS = ['#60a5fa', '#f59e0b', '#c084fc']
+const COLORS = ['var(--ink)', 'var(--pos)', 'var(--teal)']
 const MAX = 3
 const sign = (n) => (n > 0 ? '+' : '')
-const dash = <span className="text-gray-600">—</span>
+const dash = <span className="text-mute">—</span>
 
 function periodReturn(prices) {
   if (!prices || prices.length < 2) return null
@@ -16,15 +16,15 @@ function periodReturn(prices) {
 }
 
 function Cell({ r, children }) {
-  return <td className="py-2 pr-4 align-top text-sm font-mono text-gray-200">{children}</td>
+  return <td className="py-2 pr-4 align-top text-sm font-mono text-ink">{children}</td>
 }
 
 function Row({ label, tickers, render, hint }) {
   return (
-    <tr className="border-t border-white/5">
-      <th className="py-2 pr-4 text-left align-top text-xs font-normal text-gray-500 whitespace-nowrap">
+    <tr className="border-t border-line">
+      <th className="py-2 pr-4 text-left align-top text-xs font-normal text-mute whitespace-nowrap">
         {label}
-        {hint && <span className="block text-gray-700">{hint}</span>}
+        {hint && <span className="block text-mute">{hint}</span>}
       </th>
       {tickers.map((t) => <Cell key={t}>{render(t)}</Cell>)}
     </tr>
@@ -55,14 +55,14 @@ function Chart({ title, note, data, tickers, domain, ref0, loading }) {
   if (!data.length) return <EmptyCard title={title} message="No data to draw for these tickers." />
   return (
     <div className="card">
-      <h3 className="text-xs font-semibold tracking-widest uppercase mb-1" style={{ color: 'rgba(0,255,255,0.7)' }}>{title}</h3>
-      <p className="text-xs text-gray-500 mb-3">{note}</p>
+      <h3 className="text-xs font-semibold tracking-widest uppercase mb-1" style={{ color: 'var(--accent)' }}>{title}</h3>
+      <p className="text-xs text-mute mb-3">{note}</p>
       <ResponsiveContainer width="100%" height={240}>
         <LineChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-          <XAxis dataKey="date" tick={{ fill: '#6b7280', fontSize: 10 }} tickFormatter={(d) => d.slice(5)} axisLine={false} tickLine={false} minTickGap={28} />
-          <YAxis domain={domain} tick={{ fill: '#6b7280', fontSize: 10 }} axisLine={false} tickLine={false} width={36} />
-          {ref0 != null && <ReferenceLine y={ref0} stroke="#374151" />}
-          <Tooltip contentStyle={{ background: '#040C2E', border: '1px solid #1f2937', borderRadius: 6, fontSize: 12 }} />
+          <XAxis dataKey="date" tick={{ fill: 'var(--mute)', fontSize: 10 }} tickFormatter={(d) => d.slice(5)} axisLine={false} tickLine={false} minTickGap={28} />
+          <YAxis domain={domain} tick={{ fill: 'var(--mute)', fontSize: 10 }} axisLine={false} tickLine={false} width={36} />
+          {ref0 != null && <ReferenceLine y={ref0} stroke="var(--line)" />}
+          <Tooltip contentStyle={{ background: 'var(--ground)', border: '1px solid var(--line)', borderRadius: 6, fontSize: 12 }} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
           {tickers.map((t, i) => (
             <Line key={t} dataKey={t} stroke={COLORS[i]} strokeWidth={2} dot={domain[0] === -1 ? { r: 2 } : false} connectNulls />
@@ -91,15 +91,15 @@ export default function CompareView({ watchlist }) {
   const cell = (t, key, render, showError = false) => {
     const r = results[t]
     if (!r) return dash
-    if (r.loading[key]) return <span className="text-gray-600">loading…</span>
-    if (r.errors[key]) return showError ? <span className="text-xs text-red-400 font-sans">{r.errors[key]}</span> : dash
+    if (r.loading[key]) return <span className="text-mute">loading…</span>
+    if (r.errors[key]) return showError ? <span className="text-xs text-neg font-sans">{r.errors[key]}</span> : dash
     return r.data[key] ? render(r.data[key]) : dash
   }
 
   return (
     <div className="space-y-6">
       <div className="card">
-        <h3 className="text-xs font-semibold tracking-widest uppercase mb-3" style={{ color: 'rgba(0,255,255,0.7)' }}>
+        <h3 className="text-xs font-semibold tracking-widest uppercase mb-3" style={{ color: 'var(--accent)' }}>
           Compare up to {MAX} tickers
         </h3>
         <form onSubmit={submitInput} className="flex gap-2 mb-3">
@@ -110,16 +110,16 @@ export default function CompareView({ watchlist }) {
             aria-label="Ticker to add to comparison"
             disabled={picked.length >= MAX}
             className="flex-1 rounded-lg px-3 py-2 text-sm font-mono"
-            style={{ background: '#040C2E', border: '1px solid rgba(0,255,255,0.2)', color: 'white' }}
+            style={{ background: 'var(--ground)', border: '1px solid var(--line)', color: 'white' }}
             spellCheck={false}
             autoComplete="off"
           />
-          <button type="submit" disabled={!input.trim() || picked.length >= MAX} className="px-4 py-2 rounded-lg text-sm text-gray-300 disabled:opacity-40" style={{ border: '1px solid rgba(255,255,255,0.15)' }}>
+          <button type="submit" disabled={!input.trim() || picked.length >= MAX} className="px-4 py-2 rounded-lg text-sm text-ink disabled:opacity-40" style={{ border: '1px solid var(--line)' }}>
             Add
           </button>
         </form>
         <div className="flex flex-wrap items-center gap-2 mb-4 min-h-[28px]">
-          {picked.length === 0 && <span className="text-xs text-gray-600">Pick 2 or 3 tickers, typed above or from your watchlist.</span>}
+          {picked.length === 0 && <span className="text-xs text-mute">Pick 2 or 3 tickers, typed above or from your watchlist.</span>}
           {picked.map((t, i) => (
             <span key={t} className="inline-flex items-center rounded-md text-xs font-mono" style={{ border: `1px solid ${COLORS[i]}`, color: COLORS[i] }}>
               <span className="px-2 py-1">{t}</span>
@@ -131,7 +131,7 @@ export default function CompareView({ watchlist }) {
           onClick={() => run(picked)}
           disabled={picked.length < 2 || loading}
           className="px-5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
-          style={{ background: '#4f46e5' }}
+          style={{ background: 'var(--teal)' }}
         >
           {loading ? 'Comparing…' : 'Compare'}
         </button>
@@ -152,7 +152,7 @@ export default function CompareView({ watchlist }) {
                   {tickers.map((t, i) => (
                     <th key={t} className="text-left pb-2 pr-4">
                       <span className="font-mono text-base" style={{ color: COLORS[i] }}>{t}</span>
-                      <span className="block text-xs font-normal text-gray-500">{results[t]?.data.stock?.company_name || ''}</span>
+                      <span className="block text-xs font-normal text-mute">{results[t]?.data.stock?.company_name || ''}</span>
                     </th>
                   ))}
                 </tr>
@@ -165,7 +165,7 @@ export default function CompareView({ watchlist }) {
                 <Row label="Market cap" tickers={tickers} render={(t) => cell(t, 'stock', (s) => s.stats?.market_cap ?? dash)} />
                 <Row label="P/E (trailing)" tickers={tickers} render={(t) => cell(t, 'stock', (s) => s.stats?.pe_ratio ?? dash)} />
                 <Row label="News sentiment" hint="avg score, −1 to +1" tickers={tickers}
-                     render={(t) => cell(t, 'sentiment', (s) => s.count === 0 ? <span className="text-xs font-sans text-gray-500">No recent news found</span> : `${sign(s.avg_score)}${s.avg_score.toFixed(2)}  (${s.count} headlines)`, true)} />
+                     render={(t) => cell(t, 'sentiment', (s) => s.count === 0 ? <span className="text-xs font-sans text-mute">No recent news found</span> : `${sign(s.avg_score)}${s.avg_score.toFixed(2)}  (${s.count} headlines)`, true)} />
                 <Row label="Positive / negative" tickers={tickers}
                      render={(t) => cell(t, 'sentiment', (s) => s.count === 0 ? dash : `${s.pct_positive.toFixed(0)}% / ${s.pct_negative.toFixed(0)}%`)} />
                 <Row label="Model accuracy" hint="walk-forward" tickers={tickers}
@@ -175,7 +175,7 @@ export default function CompareView({ watchlist }) {
                 <Row label="Test days" tickers={tickers} render={(t) => cell(t, 'prediction', (p) => p.evaluation.test_days.toLocaleString())} />
                 <Row label="Model verdict" tickers={tickers}
                      render={(t) => cell(t, 'prediction', (p) => (
-                       <span className="text-xs font-sans" style={{ color: p.evaluation.has_edge ? '#22c55e' : '#f59e0b' }}>
+                       <span className="text-xs font-sans" style={{ color: p.evaluation.has_edge ? 'var(--pos)' : 'var(--accent)' }}>
                          {p.evaluation.has_edge ? 'Beat baseline beyond noise' : 'No reliable edge over the baseline'}
                        </span>
                      ))} />

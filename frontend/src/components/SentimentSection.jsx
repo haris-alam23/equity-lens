@@ -2,9 +2,9 @@ import LoadingCard from './LoadingCard'
 import { ErrorCard } from './StateCard'
 
 function scoreColor(score) {
-  if (score >= 0.05) return '#22c55e'
-  if (score <= -0.05) return '#ef4444'
-  return '#f59e0b'
+  if (score >= 0.05) return 'var(--pos)'
+  if (score <= -0.05) return 'var(--neg)'
+  return 'var(--accent)'
 }
 
 function scoreLabel(score) {
@@ -33,14 +33,14 @@ function HeadlineRow({ h }) {
             href={h.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm text-gray-300 hover:text-white transition-colors leading-snug"
+            className="text-sm text-ink hover:text-ink transition-colors leading-snug"
           >
             {h.title}
           </a>
         ) : (
-          <p className="text-sm text-gray-300 leading-snug">{h.title}</p>
+          <p className="text-sm text-ink leading-snug">{h.title}</p>
         )}
-        <p className="text-xs text-gray-600 mt-0.5">
+        <p className="text-xs text-mute mt-0.5">
           {h.source}
           {h.published_at && ` · ${timeAgo(h.published_at)}`}
         </p>
@@ -48,12 +48,12 @@ function HeadlineRow({ h }) {
       <div className="text-right shrink-0 font-mono text-xs">
         <p style={{ color }}>{h.sentiment} {fmt(h.score)}</p>
         {h.contribution != null && (
-          <p className="text-gray-500" title="This headline's share of the average: score ÷ number of headlines">
+          <p className="text-mute" title="This headline's share of the average: score ÷ number of headlines">
             {h.contribution > 0 ? '+' : ''}{h.contribution.toFixed(3)} to avg
           </p>
         )}
         {h.probs && (
-          <p className="text-gray-600" title="FinBERT class probabilities">
+          <p className="text-mute" title="FinBERT class probabilities">
             +{Math.round(h.probs.positive * 100)} / ={Math.round(h.probs.neutral * 100)} / −{Math.round(h.probs.negative * 100)}
           </p>
         )}
@@ -70,11 +70,11 @@ export default function SentimentSection({ data, loading, error, onRetry }) {
   if (data.count === 0) {
     return (
       <div className="card">
-        <h3 className="text-xs font-semibold tracking-widest mb-3 uppercase" style={{ color: 'rgba(0,255,255,0.7)' }}>
+        <h3 className="text-xs font-semibold tracking-widest mb-3 uppercase" style={{ color: 'var(--accent)' }}>
           News Sentiment
         </h3>
-        <p className="text-sm text-gray-400">No recent news found for {data.ticker}.</p>
-        <p className="text-xs text-gray-600 mt-1">
+        <p className="text-sm text-mute">No recent news found for {data.ticker}.</p>
+        <p className="text-xs text-mute mt-1">
           Sources checked: Yahoo Finance (via yfinance) and Google News. Nothing is shown in place of real headlines.
         </p>
       </div>
@@ -85,18 +85,18 @@ export default function SentimentSection({ data, loading, error, onRetry }) {
   const color = scoreColor(avg_score)
 
   return (
-    <div className="card animate-fade-in-up-3">
+    <div className="card">
       <div className="flex items-baseline justify-between mb-4 gap-2 flex-wrap">
-        <h3 className="text-xs font-semibold tracking-widest uppercase" style={{ color: 'rgba(0,255,255,0.7)' }}>
+        <h3 className="text-xs font-semibold tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
           News Sentiment
         </h3>
-        <span className="text-xs text-gray-600 font-mono">
+        <span className="text-xs text-mute font-mono">
           {count} headlines · {model === 'finbert' ? 'FinBERT (int8 ONNX)' : 'word-list fallback'}
         </span>
       </div>
 
       {model_note && (
-        <p className="text-xs mb-4 px-3 py-2 rounded" style={{ background: 'rgba(245,158,11,0.1)', color: '#f59e0b' }}>
+        <p className="text-xs mb-4 px-3 py-2 rounded" style={{ background: 'var(--ground)', color: 'var(--accent)' }}>
           {model_note}
         </p>
       )}
@@ -107,16 +107,16 @@ export default function SentimentSection({ data, loading, error, onRetry }) {
           <div className="flex items-end gap-6 mb-5">
             <div>
               <p className="text-3xl font-bold font-mono leading-none" style={{ color }}>{fmt(avg_score)}</p>
-              <p className="text-xs text-gray-500 mt-1">{scoreLabel(avg_score)} · average score (−1 to +1)</p>
+              <p className="text-xs text-mute mt-1">{scoreLabel(avg_score)} · average score (−1 to +1)</p>
             </div>
             <div className="text-xs font-mono space-y-0.5">
-              <p style={{ color: '#22c55e' }}>{pct_positive.toFixed(0)}% positive</p>
-              <p style={{ color: '#f59e0b' }}>{pct_neutral.toFixed(0)}% neutral</p>
-              <p style={{ color: '#ef4444' }}>{pct_negative.toFixed(0)}% negative</p>
+              <p style={{ color: 'var(--pos)' }}>{pct_positive.toFixed(0)}% positive</p>
+              <p style={{ color: 'var(--accent)' }}>{pct_neutral.toFixed(0)}% neutral</p>
+              <p style={{ color: 'var(--neg)' }}>{pct_negative.toFixed(0)}% negative</p>
             </div>
           </div>
 
-          <p className="text-xs text-gray-500 leading-relaxed">
+          <p className="text-xs text-mute leading-relaxed">
             The average is the mean of {count} headline scores. Each score is P(positive) − P(negative) from the
             model. The daily series is drawn against price in the chart above.
           </p>
@@ -124,20 +124,20 @@ export default function SentimentSection({ data, loading, error, onRetry }) {
 
         {/* Why this score */}
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-gray-500">
+          <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-mute">
             Why this score: headlines that moved it most
           </p>
-          <ul className="divide-y divide-white/5">
+          <ul className="divide-y divide-line">
             {top_headlines.map((h) => <HeadlineRow key={h.url || h.title} h={h} />)}
           </ul>
         </div>
       </div>
 
       <details className="mt-6">
-        <summary className="text-xs text-gray-500 cursor-pointer hover:text-gray-300">
+        <summary className="text-xs text-mute cursor-pointer hover:text-ink">
           All {count} scored headlines
         </summary>
-        <ul className="divide-y divide-white/5 mt-2">
+        <ul className="divide-y divide-line mt-2">
           {headlines.map((h) => <HeadlineRow key={h.url || h.title} h={h} />)}
         </ul>
       </details>

@@ -25,10 +25,10 @@ function WeekRangeBar({ low, high, current }) {
 
   return (
     <div className="w-full">
-      <div className="relative h-1.5 rounded-full bg-white/10 mt-1">
+      <div className="relative h-1.5 rounded-full bg-ground mt-1">
         <div
           className="absolute top-0 left-0 h-full rounded-full"
-          style={{ background: 'linear-gradient(90deg, #0000FF, #00FFFF)' }}
+          style={{ background: 'var(--accent)' }}
           style={{ width: `${pct}%` }}
         />
         <div
@@ -36,9 +36,9 @@ function WeekRangeBar({ low, high, current }) {
           style={{ left: `calc(${pct}% - 4px)` }}
         />
       </div>
-      <div className="flex justify-between text-xs text-gray-500 mt-1">
+      <div className="flex justify-between text-xs text-mute mt-1">
         <span className="font-mono">${fmt(low)}</span>
-        <span className="font-mono text-gray-400">${fmt(current)} now</span>
+        <span className="font-mono text-mute">${fmt(current)} now</span>
         <span className="font-mono">${fmt(high)}</span>
       </div>
     </div>
@@ -48,7 +48,7 @@ function WeekRangeBar({ low, high, current }) {
 function StatRow({ label, value }) {
   return (
     <div className="flex flex-col gap-0.5 py-3 border-b border-border last:border-0">
-      <span className="text-xs text-gray-500 uppercase tracking-wide">{label}</span>
+      <span className="text-xs text-mute uppercase tracking-wide">{label}</span>
       <span className="text-sm font-semibold font-mono">{value}</span>
     </div>
   )
@@ -78,7 +78,7 @@ export default function StatsCard({ data, loading }) {
 
   return (
     <div className="card">
-      <h3 className="text-sm font-semibold text-gray-300 mb-1 uppercase tracking-wider">Key Statistics</h3>
+      <h3 className="text-sm font-semibold text-ink mb-1 uppercase tracking-wider">Key Statistics</h3>
 
       {/* 2-column grid for most stats */}
       <div className="grid grid-cols-2 gap-x-6">
@@ -92,7 +92,7 @@ export default function StatsCard({ data, loading }) {
 
       {/* 52-week range spans full width */}
       <div className="mt-2 pt-3 border-t border-border">
-        <span className="text-xs text-gray-500 uppercase tracking-wide">52-Week Range</span>
+        <span className="text-xs text-mute uppercase tracking-wide">52-Week Range</span>
         <div className="mt-2">
           <WeekRangeBar low={week_52_low} high={week_52_high} current={current_price} />
         </div>

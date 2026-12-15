@@ -2,151 +2,148 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+/* Design tokens (design/STEP4.md). Coral is the only warm color. */
+:root {
+  --ground: #0F332E;
+  --surface: #18463F;
+  --line: #2E6259;
+  --ink: #E4EEEA;
+  --mute: #93B8A6;
+  --accent: #A9CDB8;
+  --teal: #3E8E7E;
+  --deep: #123B36;
+  --pos: #86E0BC;
+  --neg: #F28B7A;
+  /* light panels */
+  --panel: #E4EEEA;
+  --panel-ink: #123B36;
+  --panel-mute: #3C5F58;
+  --panel-pos: #176654;
+  --panel-neg: #B03A28;
+  --display: 'Bricolage Grotesque', 'Arial Narrow', system-ui, sans-serif;
+  --body: 'Hanken Grotesk', system-ui, sans-serif;
+  color-scheme: dark;
+}
 
 @layer base {
-  html {
-    scroll-behavior: smooth;
-  }
+  html { scroll-behavior: smooth; }
   body {
-    @apply bg-surface text-white antialiased;
-    background: #020818;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(0, 0, 255, 0.22) 0%, transparent 60%),
-      radial-gradient(ellipse 40% 30% at 80% 10%, rgba(0, 255, 255, 0.06) 0%, transparent 50%);
-    background-attachment: fixed;
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 15px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
   }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 
 @layer components {
-  .card {
-    background: #040C2E;
-    border: 1px solid rgba(0, 255, 255, 0.12);
-    @apply rounded-2xl p-6;
-    transition: box-shadow 0.3s ease, border-color 0.3s ease;
-  }
+  .wrap { @apply mx-auto px-6; max-width: 1320px; }
 
-  .card:hover {
-    box-shadow: 0 0 0 1px rgba(0, 255, 255, 0.2), 0 8px 32px rgba(0, 255, 255, 0.06);
-    border-color: rgba(0, 255, 255, 0.22);
+  /* ── Header ─────────────────────────────────────────────── */
+  .bar { @apply flex flex-wrap items-center; gap: 8px 28px; padding-top: 16px; padding-bottom: 16px; }
+  .brand {
+    display: flex; align-items: center; gap: 10px; min-height: 44px;
+    font-family: var(--display); font-weight: 700; font-size: 23px; line-height: 1;
+    font-stretch: 90%; letter-spacing: -.02em; color: var(--ink); text-decoration: none;
   }
-
-  .label-tag {
-    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tracking-wide uppercase;
+  .nav { display: flex; gap: 20px; }
+  .nav a {
+    min-height: 44px; min-width: 44px; display: inline-flex; align-items: center;
+    color: var(--mute); font-weight: 600; text-decoration: none;
   }
-}
+  .nav a:hover { color: var(--ink); }
+  .nav a[aria-current] {
+    color: var(--ink); text-decoration: underline; text-decoration-thickness: 3px;
+    text-underline-offset: 9px; text-decoration-color: var(--accent);
+  }
+  .find {
+    margin-left: auto; flex: 0 1 300px; display: flex; align-items: center; gap: 8px;
+    min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--surface);
+  }
+  .find:focus-within { outline: 2px solid var(--accent); }
+  .find input { flex: 1; min-width: 0; align-self: stretch; border: 0; outline: 0; background: transparent; }
+  .find input::placeholder { color: var(--mute); }
+  .find kbd { font-family: var(--body); font-size: 12px; color: var(--mute); background: var(--ground); border-radius: 5px; padding: 1px 7px; }
+  @media (max-width: 760px) { .find { flex: 1 1 100%; margin-left: 0; order: 3; } }
 
-/* ─── Shimmer skeleton animation ─────────────────────────────────────────── */
-@keyframes shimmer {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
+  /* ── Landing ────────────────────────────────────────────── */
+  .hero {
+    position: relative; overflow: hidden; margin-top: 8px; padding: clamp(28px, 5vw, 60px);
+    border-radius: 28px; min-height: 360px; display: flex; align-items: flex-end;
+    background:
+      radial-gradient(42% 120% at 96% 28%, rgba(169,205,184,.95) 0%, rgba(169,205,184,0) 70%),
+      radial-gradient(52% 100% at 74% 112%, rgba(62,142,126,.95) 0%, rgba(62,142,126,0) 72%),
+      linear-gradient(100deg, #123B36 0%, #123B36 36%, #1D5349 68%, #2F7769 100%);
+  }
+  .rings { position: absolute; right: -90px; top: 50%; width: 560px; height: 560px; transform: translateY(-50%); pointer-events: none; }
+  .hero-in { position: relative; max-width: 760px; }
+  .hero h1 {
+    margin: 0 0 18px; max-width: 20ch; font-family: var(--display); font-weight: 700;
+    font-size: clamp(38px, 5.6vw, 76px); line-height: 1; font-stretch: 82%;
+    letter-spacing: -.025em; text-wrap: balance;
+  }
+  .lede { max-width: 52ch; font-size: 18px; line-height: 1.55; text-wrap: pretty; }
+  .cap { margin-top: 14px; font-size: 13px; color: var(--accent); }
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 26px; }
+  .go {
+    display: inline-flex; align-items: center; min-height: 52px; padding: 0 30px; border-radius: 999px;
+    background: var(--ink); color: var(--deep); font-weight: 700; font-size: 16px; text-decoration: none;
+  }
+  .go:hover { background: #fff; }
+  .ghost {
+    min-height: 44px; display: inline-flex; align-items: center; color: var(--ink); font-weight: 600;
+    text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; text-decoration-color: var(--accent);
+  }
+  @media (max-width: 760px) {
+    .rings { width: 300px; height: 300px; right: -150px; top: -60px; transform: none; opacity: .8; }
+    .hero {
+      min-height: 0; padding-top: 120px;
+      /* On a narrow screen the text spans the whole banner, so keep the light glow above it for contrast. */
+      background:
+        radial-gradient(75% 30% at 100% 4%, rgba(169,205,184,.9) 0%, rgba(169,205,184,0) 70%),
+        radial-gradient(90% 30% at 80% 108%, rgba(62,142,126,.7) 0%, rgba(62,142,126,0) 72%),
+        linear-gradient(170deg, #123B36 0%, #123B36 45%, #1D5349 100%);
+    }
+  }
+  .how { padding: 72px 0 8px; max-width: 1040px; scroll-margin-top: 12px; }
+  .how h2 { font-family: var(--display); font-weight: 700; font-size: 34px; font-stretch: 88%; letter-spacing: -.01em; }
+  .hw { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 36px 48px; margin-top: 28px; }
+  .hw h3 { font-family: var(--display); font-weight: 700; font-size: 21px; font-stretch: 90%; }
+  .hw p { margin-top: 8px; color: var(--mute); max-width: 36ch; }
+
+  .foot { margin-top: 40px; color: var(--mute); font-size: 13px; max-width: 70ch; }
+
+  /* ── Shared pieces ──────────────────────────────────────── */
+  .title { font-family: var(--display); font-weight: 700; font-size: 34px; font-stretch: 86%; letter-spacing: -.015em; }
+  .card { background: var(--surface); border-radius: 24px; padding: 24px; }
+  .chip {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; min-width: 44px; padding: 0 16px; border: 1.5px solid var(--line);
+    border-radius: 999px; background: transparent; font-weight: 600; cursor: pointer;
+  }
+  .chip:hover { border-color: var(--ink); }
+  .chip:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-solid {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px;
+    border: 0; border-radius: 999px; background: var(--ink); color: var(--deep); font-weight: 700; cursor: pointer;
+    text-decoration: none;
+  }
+  .btn-solid:hover { background: #fff; }
+  .btn-solid:disabled { opacity: .45; cursor: not-allowed; }
 }
 
 .shimmer {
-  background: linear-gradient(
-    90deg,
-    #040C2E 0%,
-    #0D1B6E 40%,
-    #040C2E 80%
-  );
+  background: linear-gradient(90deg, var(--surface) 0%, var(--line) 40%, var(--surface) 80%);
   background-size: 200% 100%;
   animation: shimmer 1.6s ease-in-out infinite;
 }
+@keyframes shimmer { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
 
-/* ─── Fade-in card animations ─────────────────────────────────────────────── */
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
-
-.animate-fade-in-up   { animation: fadeInUp 0.4s ease forwards; }
-.animate-fade-in-up-1 { animation: fadeInUp 0.4s ease 0ms   forwards; opacity: 0; }
-.animate-fade-in-up-2 { animation: fadeInUp 0.4s ease 100ms forwards; opacity: 0; }
-.animate-fade-in-up-3 { animation: fadeInUp 0.4s ease 200ms forwards; opacity: 0; }
-.animate-fade-in-up-4 { animation: fadeInUp 0.4s ease 300ms forwards; opacity: 0; }
-.animate-fade-in-up-5 { animation: fadeInUp 0.4s ease 400ms forwards; opacity: 0; }
-
-/* ─── Ticker tape animation ───────────────────────────────────────────────── */
-@keyframes ticker-scroll {
-  0%   { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-
-.ticker-track {
-  display: flex;
-  animation: ticker-scroll 30s linear infinite;
-  will-change: transform;
-}
-
-.ticker-track:hover {
-  animation-play-state: paused;
-}
-
-/* ─── Gradient text ───────────────────────────────────────────────────────── */
-.gradient-text {
-  background: linear-gradient(135deg, #0000FF 0%, #00FFFF 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* ─── Glow search focus ───────────────────────────────────────────────────── */
-.search-input-glow:focus {
-  border-color: rgba(0, 255, 255, 0.6) !important;
-  box-shadow: 0 0 0 3px rgba(0, 255, 255, 0.1), 0 0 20px rgba(0, 255, 255, 0.08);
-  outline: none;
-}
-
-/* ─── Custom scrollbar ────────────────────────────────────────────────────── */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track  { background: #050A30; }
-::-webkit-scrollbar-thumb  { background: rgba(0, 255, 255, 0.25); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(0, 255, 255, 0.45); }
-
-/* ─── Divider ─────────────────────────────────────────────────────────────── */
-.section-divider {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(0, 255, 255, 0.2), transparent);
-  margin: 1.5rem 0;
-}
-
-/* ─── Recent search chips ─────────────────────────────────────────────────── */
-.recent-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.25rem 0.625rem;
-  background: rgba(0, 255, 255, 0.06);
-  border: 1px solid rgba(0, 255, 255, 0.18);
-  border-radius: 0.5rem;
-  font-size: 0.75rem;
-  font-family: 'JetBrains Mono', monospace;
-  color: #00FFFF;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.recent-chip:hover {
-  background: rgba(0, 255, 255, 0.14);
-  border-color: rgba(0, 255, 255, 0.35);
-  color: #7fffff;
-}
-
-.recent-chip-x {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  color: rgba(0, 255, 255, 0.4);
-  transition: color 0.15s;
-}
-
-.recent-chip-x:hover { color: #00FFFF; }

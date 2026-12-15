@@ -1,21 +1,5 @@
 import { useState, useRef } from 'react'
-
-const STORAGE_KEY = 'equitylens_recent'
-const MAX_RECENT = 6
-
-function loadRecent() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
-  } catch {
-    return []
-  }
-}
-
-function saveRecent(list) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
-  } catch {}
-}
+import { loadRecent, saveRecent, withRecent } from '../lib/recent'
 
 export default function SearchBar({ onSearch, isLoading }) {
   const [input, setInput] = useState('')
@@ -27,7 +11,7 @@ export default function SearchBar({ onSearch, isLoading }) {
 
   const addToRecent = (ticker) => {
     setRecent((prev) => {
-      const next = [ticker, ...prev.filter((t) => t !== ticker)].slice(0, MAX_RECENT)
+      const next = withRecent(prev, ticker)
       saveRecent(next)
       return next
     })
@@ -67,103 +51,51 @@ export default function SearchBar({ onSearch, isLoading }) {
   const showRecent = (focused || recent.length > 0) && recent.length > 0
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-3xl">
       <form onSubmit={handleSubmit} className="flex gap-3">
-        <div className="flex-1 relative">
-          <div
-            className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(99,102,241,0.5)" strokeWidth="2" strokeLinecap="round">
-              <circle cx="11" cy="11" r="8" />
-              <path d="M21 21l-4.35-4.35" />
-            </svg>
-          </div>
-          <input
-            ref={inputRef}
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value.toUpperCase())}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setTimeout(() => setFocused(false), 150)}
-            placeholder="Enter ticker symbol (e.g. AAPL)"
-            className="search-input-glow w-full rounded-xl px-4 py-3.5 pl-9 text-sm font-mono
-                       placeholder:text-gray-600 transition-all"
-            style={{
-              background: '#040C2E',
-              border: '1px solid rgba(0, 255, 255, 0.2)',
-              color: 'white',
-            }}
-            disabled={isLoading}
-            spellCheck={false}
-            autoComplete="off"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={isLoading || !input.trim()}
-          className="px-6 py-3.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
-          style={{
-            background: isLoading || !input.trim()
-              ? 'rgba(0, 255, 255, 0.15)'
-              : 'linear-gradient(135deg, #0000FF 0%, #00FFFF 100%)',
-            boxShadow: isLoading || !input.trim()
-              ? 'none'
-              : '0 0 16px rgba(0, 255, 255, 0.3)',
-            color: 'white',
-          }}
-        >
+        <input
+          ref={inputRef}
+          type="text"
+          aria-label="Look up a ticker"
+          value={input}
+          onChange={(e) => setInput(e.target.value.toUpperCase())}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setTimeout(() => setFocused(false), 150)}
+          placeholder="Look up a ticker"
+          className="flex-1 min-w-0 min-h-[60px] rounded-full px-6 bg-surface text-lg placeholder:text-mute"
+          disabled={isLoading}
+          spellCheck={false}
+          autoComplete="off"
+        />
+        <button type="submit" disabled={isLoading || !input.trim()} className="btn-solid whitespace-nowrap">
           {isLoading ? (
-            <span className="flex items-center gap-2">
-              <Spinner size={14} /> Analyzing
-            </span>
+            <span className="flex items-center gap-2"><Spinner size={14} /> Loading</span>
           ) : (
-            'Analyze'
+            'Look up'
           )}
         </button>
       </form>
 
-      {/* Recent searches */}
       {showRecent && (
-        <div className="mt-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-gray-600">Recent:</span>
-            {recent.map((ticker) => (
-              <button
-                key={ticker}
-                onClick={() => handleChipClick(ticker)}
-                disabled={isLoading}
-                className="recent-chip disabled:opacity-40"
-              >
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-mute">
+          Viewed recently
+          {recent.map((ticker) => (
+            <span key={ticker} className="inline-flex">
+              <button type="button" onClick={() => handleChipClick(ticker)} disabled={isLoading} className="chip text-ink" style={{ borderRadius: '999px 0 0 999px' }}>
                 {ticker}
-                <span
-                  className="recent-chip-x"
-                  onClick={(e) => removeFromRecent(ticker, e)}
-                >
-                  <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
-                    <path d="M1 1l6 6M7 1L1 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                  </svg>
-                </span>
               </button>
-            ))}
-          </div>
+              <button type="button" onClick={(e) => removeFromRecent(ticker, e)} aria-label={`Forget ${ticker}`} className="chip" style={{ borderRadius: '0 999px 999px 0', borderLeft: 0, padding: 0 }}>
+                ×
+              </button>
+            </span>
+          ))}
         </div>
       )}
 
-      {/* Suggestions */}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <span className="text-xs text-gray-600">Try:</span>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-mute">
+        Try
         {suggestions.map((s) => (
-          <button
-            key={s}
-            onClick={() => handleSuggestionClick(s)}
-            disabled={isLoading}
-            className="text-xs font-mono text-gray-500 hover:text-accent-light disabled:opacity-40
-                       transition-colors px-2 py-0.5 rounded-md"
-            style={{
-              border: '1px solid rgba(0, 255, 255, 0.15)',
-              background: 'rgba(0, 255, 255, 0.04)',
-            }}
-          >
+          <button key={s} type="button" onClick={() => handleSuggestionClick(s)} disabled={isLoading} className="chip text-ink">
             {s}
           </button>
         ))}

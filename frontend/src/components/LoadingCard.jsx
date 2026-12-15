@@ -9,7 +9,7 @@ function SkeletonBlock({ className, style }) {
 
 function ChartSkeleton() {
   return (
-    <div className="card animate-fade-in-up-1">
+    <div className="card">
       {/* Header row */}
       <div className="flex items-center justify-between mb-6">
         <SkeletonBlock className="h-4 w-28" />
@@ -45,7 +45,7 @@ function ChartSkeleton() {
 
 function StatsSkeleton() {
   return (
-    <div className="card animate-fade-in-up-2">
+    <div className="card">
       <SkeletonBlock className="h-4 w-24 mb-6" />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[...Array(8)].map((_, i) => (
@@ -61,7 +61,7 @@ function StatsSkeleton() {
 
 function SentimentSkeleton() {
   return (
-    <div className="card animate-fade-in-up-3">
+    <div className="card">
       <SkeletonBlock className="h-4 w-28 mb-6" />
       {/* Circle + text */}
       <div className="flex items-center gap-4 mb-6">
@@ -99,7 +99,7 @@ function SentimentSkeleton() {
 
 function PredictionSkeleton() {
   return (
-    <div className="card animate-fade-in-up-5">
+    <div className="card">
       <SkeletonBlock className="h-4 w-32 mb-6" />
       <div className="flex items-center gap-4 mb-6">
         <SkeletonBlock
@@ -120,9 +120,9 @@ function PredictionSkeleton() {
 
 function GenericSkeleton({ title }) {
   return (
-    <div className="card animate-fade-in-up-1">
+    <div className="card">
       <SkeletonBlock className="h-4 w-32 mb-4" />
-      {title && <p className="text-xs text-gray-700 mb-4">{title}</p>}
+      {title && <p className="text-xs text-mute mb-4">{title}</p>}
       <div className="space-y-2.5">
         <SkeletonBlock className="h-3 w-full" />
         <SkeletonBlock className="h-3 w-4/5" />

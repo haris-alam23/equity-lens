@@ -6,22 +6,22 @@ function ProbabilityBar({ probUp, probDown }) {
   return (
     <div>
       <div className="flex justify-between mb-1.5">
-        <span className="text-xs font-semibold" style={{ color: '#22c55e' }}>
+        <span className="text-xs font-semibold" style={{ color: 'var(--pos)' }}>
           Up {probUp.toFixed(1)}%
         </span>
-        <span className="text-xs font-semibold" style={{ color: '#ef4444' }}>
+        <span className="text-xs font-semibold" style={{ color: 'var(--neg)' }}>
           Down {probDown.toFixed(1)}%
         </span>
       </div>
       <div
         className="w-full h-4 rounded-full overflow-hidden flex"
-        style={{ background: '#050A30' }}
+        style={{ background: 'var(--ground)' }}
       >
         <div
           className="h-full transition-all duration-700"
           style={{
             width: `${probUp}%`,
-            background: 'linear-gradient(90deg, #16a34a, #22c55e)',
+            background: 'linear-gradient(90deg, var(--pos), var(--pos))',
             borderRadius: probUp >= 99 ? '9999px' : '9999px 0 0 9999px',
           }}
         />
@@ -29,7 +29,7 @@ function ProbabilityBar({ probUp, probDown }) {
           className="h-full transition-all duration-700"
           style={{
             width: `${probDown}%`,
-            background: 'linear-gradient(90deg, #ef4444, #b91c1c)',
+            background: 'linear-gradient(90deg, var(--neg), var(--neg))',
             borderRadius: probDown >= 99 ? '9999px' : '0 9999px 9999px 0',
           }}
         />
@@ -37,7 +37,7 @@ function ProbabilityBar({ probUp, probDown }) {
       {/* Center marker */}
       <div className="relative h-1 mt-0.5">
         <div
-          className="absolute top-0 bottom-0 w-px bg-gray-600"
+          className="absolute top-0 bottom-0 w-px bg-line"
           style={{ left: '50%' }}
         />
       </div>
@@ -54,7 +54,7 @@ function FeatureImportanceChart({ features }) {
 
   return (
     <div>
-      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
+      <p className="text-xs font-semibold text-mute uppercase tracking-wider mb-3">
         Feature Importance
       </p>
       <div className="space-y-2.5">
@@ -64,18 +64,18 @@ function FeatureImportanceChart({ features }) {
           return (
             <div key={feature}>
               <div className="flex justify-between mb-1">
-                <span className="text-xs text-gray-400">{feature}</span>
-                <span className="text-xs font-mono text-gray-500">{displayPct}%</span>
+                <span className="text-xs text-mute">{feature}</span>
+                <span className="text-xs font-mono text-mute">{displayPct}%</span>
               </div>
               <div
                 className="w-full rounded-full overflow-hidden"
-                style={{ height: '5px', background: '#050A30' }}
+                style={{ height: '5px', background: 'var(--ground)' }}
               >
                 <div
                   className="h-full rounded-full transition-all duration-700"
                   style={{
                     width: `${pct}%`,
-                    background: 'linear-gradient(90deg, #0000FF, #00FFFF)',
+                    background: 'var(--accent)',
                   }}
                 />
               </div>
@@ -90,9 +90,9 @@ function FeatureImportanceChart({ features }) {
 function Stat({ label, value, sub }) {
   return (
     <div>
-      <p className="text-xs text-gray-500">{label}</p>
-      <p className="text-lg font-mono font-semibold text-gray-200">{value}</p>
-      {sub && <p className="text-xs text-gray-600">{sub}</p>}
+      <p className="text-xs text-mute">{label}</p>
+      <p className="text-lg font-mono font-semibold text-ink">{value}</p>
+      {sub && <p className="text-xs text-mute">{sub}</p>}
     </div>
   )
 }
@@ -108,8 +108,8 @@ export default function PredictionCard({ data, loading, error, onRetry }) {
   const noEdge = !ev.has_edge
 
   return (
-    <div className="card animate-fade-in-up-5">
-      <h3 className="text-xs font-semibold tracking-widest mb-4 uppercase" style={{ color: 'rgba(99,102,241,0.7)' }}>
+    <div className="card">
+      <h3 className="text-xs font-semibold tracking-widest mb-4 uppercase" style={{ color: 'var(--accent)' }}>
         Next-Day Direction Model
       </h3>
 
@@ -117,8 +117,8 @@ export default function PredictionCard({ data, loading, error, onRetry }) {
       <p
         className="text-sm px-3 py-2 rounded mb-4"
         style={{
-          background: noEdge ? 'rgba(245,158,11,0.1)' : 'rgba(34,197,94,0.1)',
-          color: noEdge ? '#f59e0b' : '#22c55e',
+          background: noEdge ? 'var(--ground)' : 'var(--ground)',
+          color: noEdge ? 'var(--accent)' : 'var(--pos)',
         }}
       >
         {ev.verdict}
@@ -134,12 +134,12 @@ export default function PredictionCard({ data, loading, error, onRetry }) {
       {/* Latest model output, shown plainly and muted when there is no edge */}
       <div
         className="p-4 rounded-xl border mb-3"
-        style={{ background: 'rgba(5, 10, 48, 0.6)', borderColor: 'rgba(0, 255, 255, 0.1)', opacity: noEdge ? 0.75 : 1 }}
+        style={{ background: 'var(--ground)', borderColor: 'var(--line)', opacity: noEdge ? 0.75 : 1 }}
       >
-        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+        <p className="text-xs font-semibold text-mute uppercase tracking-wider mb-1">
           Model output for the day after {as_of}
         </p>
-        <p className="text-sm text-gray-300 mb-3">
+        <p className="text-sm text-ink mb-3">
           Leans <span className="font-semibold">{prediction}</span>
           {noEdge && ' — but this model has not shown it beats guessing, so treat this as noise.'}
         </p>
@@ -149,32 +149,32 @@ export default function PredictionCard({ data, loading, error, onRetry }) {
       {feature_importance?.length > 0 && (
         <div
           className="p-4 rounded-xl border mb-3"
-          style={{ background: 'rgba(5, 10, 48, 0.6)', borderColor: 'rgba(0, 255, 255, 0.1)' }}
+          style={{ background: 'var(--ground)', borderColor: 'var(--line)' }}
         >
           <FeatureImportanceChart features={feature_importance} />
         </div>
       )}
 
       <details className="mt-3">
-        <summary className="text-xs text-gray-500 cursor-pointer hover:text-gray-300">About this model</summary>
-        <div className="text-xs text-gray-500 leading-relaxed mt-2 space-y-2">
+        <summary className="text-xs text-mute cursor-pointer hover:text-ink">About this model</summary>
+        <div className="text-xs text-mute leading-relaxed mt-2 space-y-2">
           <p>
-            <span className="text-gray-400">What it predicts:</span> whether the next trading day's close will be
+            <span className="text-mute">What it predicts:</span> whether the next trading day's close will be
             higher than today's close. One Random Forest per ticker.
           </p>
           <p>
-            <span className="text-gray-400">Inputs:</span> {ev.features.join(', ')}. All come from price and volume
+            <span className="text-mute">Inputs:</span> {ev.features.join(', ')}. All come from price and volume
             history. News sentiment is not an input; it has no history to train on and is shown separately.
           </p>
           <p>
-            <span className="text-gray-400">How it was tested:</span> walk-forward validation. The model trains on
+            <span className="text-mute">How it was tested:</span> walk-forward validation. The model trains on
             the past, is scored on the next block of days it has never seen, then the window expands and repeats
             ({ev.n_folds} folds, {ev.test_days.toLocaleString()} test days, trained on {ev.training_days.toLocaleString()} days
             in total). The baseline always predicts the most common direction in the training data
             ({pct(ev.pct_up_days)} of days were up).
           </p>
           <p>
-            <span className="text-gray-400">Limits:</span> daily direction is close to a coin flip, so a few points
+            <span className="text-mute">Limits:</span> daily direction is close to a coin flip, so a few points
             above or below the baseline is within noise (about ±{(ev.noise_band * 100).toFixed(1)} points here).
             Extra features (RSI, MACD, volume change, market return from SPY) were tested on 12 tickers and did not
             improve results out of sample, so they are not used. Fees, slippage and regime changes are ignored.

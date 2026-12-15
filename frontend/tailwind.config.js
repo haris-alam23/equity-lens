@@ -1,25 +1,28 @@
 /** @type {import('tailwindcss').Config} */
+// Colors point at the design tokens in src/index.css, so there is one source of truth.
 export default {
-  content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
+  content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
       colors: {
-        surface: '#020818',
-        card: '#040C2E',
-        border: '#0D1B6E',
-        accent: '#0000FF',
-        'accent-light': '#00FFFF',
-        bullish: '#22c55e',
-        bearish: '#ef4444',
-        neutral: '#f59e0b',
+        ground: 'var(--ground)',
+        surface: 'var(--surface)',
+        card: 'var(--surface)',
+        border: 'var(--line)',
+        line: 'var(--line)',
+        ink: 'var(--ink)',
+        mute: 'var(--mute)',
+        accent: 'var(--accent)',
+        teal: 'var(--teal)',
+        deep: 'var(--deep)',
+        pos: 'var(--pos)',
+        neg: 'var(--neg)',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'monospace'],
-      },
-      boxShadow: {
-        'glow-sm': '0 0 12px rgba(0, 255, 255, 0.15)',
-        'glow-md': '0 0 24px rgba(0, 255, 255, 0.2)',
+        sans: ['Hanken Grotesk', 'system-ui', 'sans-serif'],
+        // Figures use the body face with tabular numbers, not a separate monospace.
+        mono: ['Hanken Grotesk', 'system-ui', 'sans-serif'],
+        display: ['Bricolage Grotesque', 'Arial Narrow', 'system-ui', 'sans-serif'],
       },
     },
   },
