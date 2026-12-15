@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 
 class PricePoint(BaseModel):
@@ -20,25 +20,37 @@ class StockResponse(BaseModel):
 class Headline(BaseModel):
     title: str
     url: str
+    source: str
     published_at: str
     sentiment: str
     score: float
+    probs: Optional[Dict[str, float]] = None
+    contribution: Optional[float] = None
+
+
+class DailySentiment(BaseModel):
+    date: str
+    avg_score: float
+    count: int
 
 
 class SentimentResponse(BaseModel):
     ticker: str
-    avg_score: float
-    pct_positive: float
-    pct_neutral: float
-    pct_negative: float
+    company_name: Optional[str] = None
+    model: Optional[str] = None
+    model_note: Optional[str] = None
+    count: int
+    relevance_checked: bool = True  # False when the company name couldn't be looked up
+    left_out: int = 0  # headlines dropped because they don't name the company
+    missing_sources: List[str] = []  # news sources that failed, so fewer headlines than usual
+    avg_score: Optional[float] = None
+    pct_positive: Optional[float] = None
+    pct_neutral: Optional[float] = None
+    pct_negative: Optional[float] = None
     headlines: List[Headline]
-
-
-class SignalResponse(BaseModel):
-    ticker: str
-    score: float
-    label: str
-    explanation: str
+    top_headlines: List[Headline]
+    daily: List[DailySentiment]
+    message: Optional[str] = None
 
 
 class PredictionResponse(BaseModel):

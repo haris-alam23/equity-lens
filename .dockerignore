@@ -12,3 +12,4 @@ ml/saved_meta_*.json
 .git
 .gitignore
 .DS_Store
+backend/score_seed.json

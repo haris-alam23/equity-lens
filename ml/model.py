@@ -1,176 +1,167 @@
 """
-ML model for next-day price direction prediction.
+Next-day price direction model.
 
-predict_direction  → used at inference time (auto-trains on first call)
-train_model        → explicit re-training entry point
+Per-ticker Random Forest. Metrics come from walk-forward validation (ml/evaluate.py), not from a
+single split. The final model served for live predictions is fit on all available history.
 """
-
-import os
 import json
+import os
 import pickle
-from datetime import datetime, timezone
-from typing import Dict, Any
+import threading
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict
 
-import numpy as np
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import accuracy_score
 
-from ml.features import FEATURE_COLS, build_feature_dataset, build_live_features
+from ml.evaluate import verdict, walk_forward
+from ml.resources import HEAVY
+from ml.features import (
+    FEATURE_COLS,
+    MARKET_TICKER,
+    build_dataset,
+    drop_incomplete_bar,
+    fetch_history,
+    latest_row,
+)
 
 _MODEL_DIR = os.path.dirname(__file__)
+HISTORY_PERIOD = "5y"
+MAX_AGE = timedelta(days=7)
 
-
-def _model_path(ticker: str) -> str:
-    return os.path.join(_MODEL_DIR, f"saved_model_{ticker}.pkl")
-
-
-def _scaler_path(ticker: str) -> str:
-    return os.path.join(_MODEL_DIR, f"saved_scaler_{ticker}.pkl")
-
-
-def _meta_path(ticker: str) -> str:
-    return os.path.join(_MODEL_DIR, f"saved_meta_{ticker}.json")
-
-# Human-readable labels for each feature column
 FEATURE_LABELS: Dict[str, str] = {
-    "momentum_10d": "10d Momentum",
-    "volatility_5d": "5d Volatility",
-    "sentiment_score": "Sentiment",
+    "daily_return": "Daily Return",
     "ma5_ratio": "MA5 Ratio",
     "ma10_ratio": "MA10 Ratio",
-    "daily_return": "Daily Return",
-    "volume_ratio": "Volume Ratio",
+    "volatility_5d": "5d Volatility",
     "momentum_3d": "3d Momentum",
+    "momentum_10d": "10d Momentum",
+    "volume_ratio": "Volume Ratio",
+    "rsi_14": "RSI (14)",
+    "macd_hist_pct": "MACD Histogram",
+    "volume_change_1d": "Volume Change",
+    "mkt_return_1d": "Market Return (SPY)",
+    "mkt_momentum_5d": "Market 5d Momentum (SPY)",
 }
 
 
-def train_model(ticker: str = "SPY", period: str = "2y") -> Dict[str, Any]:
-    """
-    Train a Random Forest on historical data for `ticker` and persist to disk.
-    Returns training metrics.
-    """
-    X, y = build_feature_dataset(ticker, period=period)
-
-    # Chronological split — no shuffle to avoid data leakage
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, shuffle=False)
-
-    scaler = StandardScaler()
-    X_train_s = scaler.fit_transform(X_train)
-    X_test_s = scaler.transform(X_test)
-
-    model = RandomForestClassifier(
-        n_estimators=100,
-        max_depth=5,
-        min_samples_leaf=10,
-        random_state=42,
-        n_jobs=-1,
+def make_model() -> RandomForestClassifier:
+    # Fixed, untuned settings. n_jobs=1: the server runs one worker with a small memory budget.
+    return RandomForestClassifier(
+        n_estimators=100, max_depth=4, min_samples_leaf=20, random_state=42, n_jobs=1
     )
-    model.fit(X_train_s, y_train)
 
-    accuracy = accuracy_score(y_test, model.predict(X_test_s))
 
-    with open(_model_path(ticker), "wb") as f:
-        pickle.dump(model, f)
-    with open(_scaler_path(ticker), "wb") as f:
-        pickle.dump(scaler, f)
+def _path(ticker: str, kind: str) -> str:
+    safe = "".join(c for c in ticker if c.isalnum() or c in "-.^=")
+    return os.path.join(_MODEL_DIR, f"saved_{kind}_{safe}.{'pkl' if kind == 'model' else 'json'}")
 
-    accuracy_rounded = round(float(accuracy), 4)
+
+def _complete_history(ticker: str, period: str = HISTORY_PERIOD):
+    """Price history without today's in-progress bar, used for both training and live prediction."""
+    return drop_incomplete_bar(fetch_history(ticker, period))
+
+
+def _market_for(ticker: str):
+    return _complete_history(MARKET_TICKER)
+
+
+def train_model(ticker: str, period: str = HISTORY_PERIOD) -> Dict[str, Any]:
+    """Evaluate with walk-forward validation, fit the final model on all data, persist both."""
+    hist = _complete_history(ticker, period)
+    market = _market_for(ticker)
+    X, y = build_dataset(hist, market, FEATURE_COLS)
+    if len(X) < 300:
+        raise ValueError(f"Only {len(X)} usable days of history for {ticker}; need at least 300 to test the model.")
+
+    with HEAVY:  # one heavy job at a time (see ml/resources.py)
+        evaluation = walk_forward(X, y, make_model)
+        model = make_model().fit(X, y)
+    evaluation["verdict"] = verdict(evaluation)
     meta = {
-        "accuracy": accuracy_rounded,
-        "trained_on": ticker,
+        "ticker": ticker,
         "trained_at": datetime.now(timezone.utc).isoformat(),
+        "features": FEATURE_COLS,
+        "training_days": len(X),
+        "pct_up_days": round(float(y.mean()), 4),
+        "evaluation": evaluation,
     }
-    with open(_meta_path(ticker), "w") as f:
+    with open(_path(ticker, "model"), "wb") as f:
+        pickle.dump(model, f)
+    with open(_path(ticker, "meta"), "w") as f:
         json.dump(meta, f, indent=2)
-
-    return {
-        "trained_on": ticker,
-        "training_samples": len(X_train),
-        "test_samples": len(X_test),
-        "accuracy": accuracy_rounded,
-    }
+    return meta
 
 
-def _load_meta(ticker: str) -> Dict[str, Any]:
-    """Load per-ticker model metadata, or return defaults."""
-    path = _meta_path(ticker)
-    if os.path.exists(path):
-        with open(path, "r") as f:
-            return json.load(f)
-    return {"accuracy": None, "trained_on": ticker, "trained_at": None}
+_locks: Dict[str, threading.Lock] = {}
+_cache: Dict[str, Any] = {}
+
+
+CACHE_MAX = 8  # models kept in memory; others reload from disk
+
+
+def _put(ticker: str, value) -> None:
+    _cache.pop(ticker, None)
+    _cache[ticker] = value
+    while len(_cache) > CACHE_MAX:
+        _cache.pop(next(iter(_cache)))
+
+
+def _fresh(meta: Dict[str, Any]) -> bool:
+    try:
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(meta["trained_at"])
+    except (KeyError, ValueError):
+        return False
+    return age < MAX_AGE and meta.get("features") == FEATURE_COLS and "evaluation" in meta
 
 
 def _load_or_train(ticker: str):
-    """Load persisted model + scaler for ticker, training fresh if not found."""
-    mp, sp = _model_path(ticker), _scaler_path(ticker)
-    if os.path.exists(mp) and os.path.exists(sp):
-        with open(mp, "rb") as f:
-            model = pickle.load(f)
-        with open(sp, "rb") as f:
-            scaler = pickle.load(f)
-        return model, scaler
+    if ticker in _cache and _fresh(_cache[ticker][1]):
+        return _cache[ticker]
+    lock = _locks.setdefault(ticker, threading.Lock())
+    with lock:
+        if ticker in _cache and _fresh(_cache[ticker][1]):
+            return _cache[ticker]
+        mp, jp = _path(ticker, "model"), _path(ticker, "meta")
+        if os.path.exists(mp) and os.path.exists(jp):
+            with open(jp) as f:
+                meta = json.load(f)
+            if _fresh(meta):
+                with open(mp, "rb") as f:
+                    _put(ticker, (pickle.load(f), meta))
+                return _cache[ticker]
+        meta = train_model(ticker)
+        with open(_path(ticker, "model"), "rb") as f:
+            _put(ticker, (pickle.load(f), meta))
+        return _cache[ticker]
 
-    print(f"[EquityLens] No saved model for {ticker} — training now...")
-    train_model(ticker)
-    return _load_or_train(ticker)
 
+def predict_direction(ticker: str) -> Dict[str, Any]:
+    model, meta = _load_or_train(ticker)
 
-def predict_direction(ticker: str, features_dict: Dict) -> Dict[str, Any]:
-    """
-    Predict next-day price direction for `ticker`.
+    X_live = latest_row(_complete_history(ticker), _market_for(ticker), FEATURE_COLS)
 
-    Returns:
-        ticker, prediction ("Up" / "Down"), confidence (%), direction ("up" / "down"),
-        prob_up (%), prob_down (%), feature_importance (top 5), model_accuracy
-    """
-    model, scaler = _load_or_train(ticker)
-    meta = _load_meta(ticker)
+    proba = model.predict_proba(X_live)[0]
+    prob_down, prob_up = round(float(proba[0]) * 100, 1), round(float(proba[1]) * 100, 1)
+    direction = "Up" if prob_up >= prob_down else "Down"
 
-    X_live = build_live_features(features_dict)
-
-    # Guarantee column order matches training
-    for col in FEATURE_COLS:
-        if col not in X_live.columns:
-            X_live[col] = 0.0
-    X_live = X_live[FEATURE_COLS]
-
-    X_scaled = scaler.transform(X_live)
-
-    prediction = int(model.predict(X_scaled)[0])
-    proba = model.predict_proba(X_scaled)[0]
-
-    # proba[0] = prob Down (class 0), proba[1] = prob Up (class 1)
-    prob_down = round(float(proba[0]) * 100, 1)
-    prob_up = round(float(proba[1]) * 100, 1)
-    confidence = round(float(np.max(proba)) * 100, 1)
-
-    direction = "Up" if prediction == 1 else "Down"
-
-    # Feature importances — top 5, mapped to readable labels
-    importances = model.feature_importances_
-    fi_pairs = sorted(
-        zip(FEATURE_COLS, importances), key=lambda x: x[1], reverse=True
-    )[:5]
-    feature_importance = [
-        {
-            "feature": FEATURE_LABELS.get(col, col),
-            "importance": round(float(imp), 4),
-        }
-        for col, imp in fi_pairs
-    ]
-
-    # Model accuracy from metadata
-    model_accuracy = meta.get("accuracy")
-
+    top = sorted(zip(FEATURE_COLS, model.feature_importances_), key=lambda x: x[1], reverse=True)[:5]
+    ev = meta["evaluation"]
     return {
         "ticker": ticker,
         "prediction": direction,
-        "confidence": confidence,
         "direction": direction.lower(),
+        "confidence": max(prob_up, prob_down),
         "prob_up": prob_up,
         "prob_down": prob_down,
-        "feature_importance": feature_importance,
-        "model_accuracy": model_accuracy,
+        "as_of": str(X_live.index[-1].date()),
+        "feature_importance": [
+            {"feature": FEATURE_LABELS.get(c, c), "importance": round(float(i), 4)} for c, i in top
+        ],
+        "evaluation": {
+            **ev,
+            "training_days": meta["training_days"],
+            "pct_up_days": meta["pct_up_days"],
+            "trained_at": meta["trained_at"],
+            "features": [FEATURE_LABELS.get(c, c) for c in meta["features"]],
+        },
     }

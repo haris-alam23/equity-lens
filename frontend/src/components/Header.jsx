@@ -1,125 +1,78 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-const TICKER_SYMBOLS = ['SPY', 'QQQ', 'NVDA', 'BTC-USD', 'AAPL', 'TSLA']
-const API_BASE = import.meta.env.VITE_API_URL || ''
+const LINKS = [['home', 'Home'], ['research', 'Research'], ['compare', 'Compare']]
 
-function TickerItem({ symbol, price, change, pct }) {
-  const isPositive = change >= 0
-  const color = isPositive ? '#22c55e' : '#ef4444'
-  const arrow = isPositive ? '▲' : '▼'
-
+function Logo() {
   return (
-    <div
-      className="flex items-center gap-2.5 px-5 py-1.5 shrink-0"
-      style={{ borderRight: '1px solid rgba(0, 255, 255, 0.08)' }}
-    >
-      <span className="text-xs font-mono font-bold" style={{ color: '#00FFFF' }}>{symbol}</span>
-      {price !== null ? (
-        <>
-          <span className="text-xs font-mono text-white">
-            {price >= 1000
-              ? price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-              : price.toFixed(2)}
-          </span>
-          <span className="text-xs font-mono flex items-center gap-0.5" style={{ color }}>
-            <span style={{ fontSize: '8px' }}>{arrow}</span>
-            {Math.abs(pct).toFixed(2)}%
-          </span>
-        </>
-      ) : (
-        <span className="text-xs font-mono" style={{ color: 'rgba(0,255,255,0.25)' }}>--</span>
-      )}
-    </div>
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+      <circle cx="15" cy="15" r="13" fill="none" stroke="#E4EEEA" strokeWidth="2.5" />
+      <rect x="7.5" y="14" width="4.4" height="7" rx="1.3" fill="#F28B7A" />
+      <rect x="12.8" y="11" width="4.4" height="10" rx="1.3" fill="#93B8A6" />
+      <rect x="18.1" y="7.5" width="4.4" height="13.5" rx="1.3" fill="#86E0BC" />
+    </svg>
   )
 }
 
-function TickerTape({ tickers }) {
-  const items = [...tickers, ...tickers]
+export default function Header({ page, onSearch, onType }) {
+  const [query, setQuery] = useState('')
+  const input = useRef(null)
 
-  return (
-    <div className="overflow-hidden flex-1">
-      <div className="ticker-track">
-        {items.map((t, i) => (
-          <TickerItem
-            key={`${t.symbol}-${i}`}
-            symbol={t.symbol}
-            price={t.price}
-            change={t.change}
-            pct={t.pct}
-          />
-        ))}
-      </div>
-    </div>
-  )
-}
+  useEffect(() => setQuery(''), [page])
 
-export default function Header() {
-  const [tickers, setTickers] = useState(
-    TICKER_SYMBOLS.map((s) => ({ symbol: s, price: null, change: 0, pct: 0 }))
-  )
-
-  const fetchTicker = useCallback(async (symbol) => {
-    try {
-      const res = await fetch(`${API_BASE}/api/stock/${symbol}`)
-      if (!res.ok) throw new Error('fetch failed')
-      const json = await res.json()
-      const prices = json?.prices ?? []
-      if (prices.length < 2) throw new Error('not enough data')
-      const latest = prices[prices.length - 1]
-      const prev = prices[prices.length - 2]
-      const price = latest.close ?? null
-      const prevPrice = prev.close ?? null
-      if (!price || !prevPrice) throw new Error('no price')
-      const change = price - prevPrice
-      const pct = (change / prevPrice) * 100
-      return { symbol, price, change, pct }
-    } catch {
-      return { symbol, price: null, change: 0, pct: 0 }
+  // "/" focuses the search box, unless the person is already typing somewhere.
+  useEffect(() => {
+    const onKey = (e) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault()
+        input.current?.focus()
+      }
     }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
   }, [])
 
-  const refreshAll = useCallback(async () => {
-    const results = await Promise.all(TICKER_SYMBOLS.map(fetchTicker))
-    setTickers(results)
-  }, [fetchTicker])
+  const submit = (e) => {
+    e.preventDefault()
+    const t = query.trim().toUpperCase()
+    if (!t) return
+    setQuery('')
+    onType?.('')
+    input.current?.blur()
+    onSearch(t)
+  }
 
-  useEffect(() => {
-    refreshAll()
-    const interval = setInterval(refreshAll, 60_000)
-    return () => clearInterval(interval)
-  }, [refreshAll])
+  // The landing page belongs to Home in the nav, as in the design.
+  const current = page === 'landing' ? 'home' : page
 
   return (
-    <header
-      className="sticky top-0 z-50"
-      style={{
-        background: 'rgba(2, 8, 24, 0.92)',
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
-        borderBottom: '1px solid rgba(0, 255, 255, 0.1)',
-        boxShadow: '0 1px 0 rgba(0, 255, 255, 0.04)',
-      }}
-    >
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-4">
-        {/* Ticker tape — takes all available space */}
-        <TickerTape tickers={tickers} />
-
-        {/* LIVE badge */}
-        <div
-          className="flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-full text-xs font-mono"
-          style={{
-            border: '1px solid rgba(0, 255, 255, 0.15)',
-            background: 'rgba(0, 255, 255, 0.04)',
-            color: 'rgba(0, 255, 255, 0.6)',
-          }}
-        >
-          <span
-            className="w-1.5 h-1.5 rounded-full bg-green-400"
-            style={{ boxShadow: '0 0 4px #22c55e' }}
-          />
-          LIVE
-        </div>
-      </div>
+    <header className="wrap bar">
+      <a className="brand" href="#" aria-label="EquityLens start page">
+        <Logo />
+        EquityLens
+      </a>
+      <nav className="nav" aria-label="Main">
+        {LINKS.map(([id, label]) => (
+          <a key={id} href={`#${id}`} aria-current={current === id ? 'page' : undefined}>{label}</a>
+        ))}
+      </nav>
+      <form className="find" role="search" aria-label="Quick search" onSubmit={submit}>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="7" cy="7" r="5" fill="none" stroke="#93B8A6" strokeWidth="1.8" />
+          <path d="M11 11l3.5 3.5" stroke="#93B8A6" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+        <input
+          ref={input}
+          aria-label="Find a stock by ticker"
+          value={query}
+          onChange={(e) => { setQuery(e.target.value); onType?.(e.target.value) }}
+          placeholder="Find a ticker, e.g. AAPL"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="search"
+        />
+        <kbd aria-hidden="true">/</kbd>
+      </form>
     </header>
   )
 }

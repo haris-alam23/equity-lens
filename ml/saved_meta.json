@@ -1,6 +1,33 @@
 {
-  "accuracy": null,
-  "trained_on": "SPY",
-  "trained_at": null,
-  "note": "Run train_model() to populate accuracy. This file is auto-generated on training."
+  "ticker": "SPY",
+  "trained_at": "2026-12-14T06:11:47.179071+00:00",
+  "features": [
+    "daily_return",
+    "ma5_ratio",
+    "ma10_ratio",
+    "volatility_5d",
+    "momentum_3d",
+    "momentum_10d",
+    "volume_ratio"
+  ],
+  "training_days": 1244,
+  "pct_up_days": 0.5314,
+  "evaluation": {
+    "accuracy": 0.4937,
+    "accuracy_fold_std": 0.0251,
+    "baseline_accuracy": 0.513,
+    "edge": -0.0193,
+    "noise_band": 0.0305,
+    "has_edge": false,
+    "n_folds": 5,
+    "test_days": 1035,
+    "fold_accuracies": [
+      0.4831,
+      0.5072,
+      0.4493,
+      0.5169,
+      0.5121
+    ],
+    "verdict": "No reliable edge over the baseline: 49.4% vs 51.3% over 1035 test days (noise is about \u00b13.0 points)."
+  }
 }
