@@ -28,7 +28,7 @@ The watchlist and alerts are stored in your browser. A first visit starts with A
 - Days are New York dates, the same calendar as prices.
 - If there is no news the app says so. If a source fails, it says the result rests on fewer headlines. If FinBERT cannot load, a small word list is used and labeled.
 
-**Check against hand labels:** on 20 finance sentences labeled before running the model, FinBERT agreed on 15 and the word list on 18. That set is too small and too keyword-heavy to rank them. FinBERT's misses include reading "short interest climbs to a two-year high" as positive. Run `python -m pytest -s -k agreement` in `backend/` to reproduce.
+**Check against hand labels:** on 20 finance sentences labeled before running the model, FinBERT agreed on 15 and the word list on 18. The 20-sentence set is small and keyword-heavy, which favors a word list, and the list was also adjusted using these same sentences, so its 18 is inflated. The int8 model is slightly less accurate than the full FinBERT (15 vs 16 of 20) and noisier (on 20 real headlines, 3 labels differed); I used it to fit the memory limit. FinBERT's misses include reading "short interest climbs to a two-year high" as positive. Run `python -m pytest -s -k agreement` in `backend/` to reproduce.
 
 News sentiment is **not** an input to the forecast model: there is no history of it to train on.
 
@@ -38,7 +38,7 @@ News sentiment is **not** an input to the forecast model: there is no history of
 - **How:** one Random Forest (100 trees) per ticker on 7 price and volume features, trained on the first request.
 - **Test:** 5-fold walk-forward validation. It trains on the past and is scored on days it has not seen, about 1,035 test days per ticker.
 - **Baseline:** always guess the most common direction.
-- **Result:** on 12 tickers (SPY, AAPL, MSFT, NVDA, TSLA, JPM, XOM, PFE, KO, AMZN, GOOGL, WMT) mean accuracy was **50.4%** against a **51.7%** baseline. **No ticker showed a reliable edge.** A gap under about 3 points is within noise.
+- **Result:** on 12 tickers (SPY, AAPL, MSFT, NVDA, TSLA, JPM, XOM, PFE, KO, AMZN, GOOGL, WMT) mean accuracy was **50.4%** against a **51.7%** baseline. **No ticker showed a reliable edge.** A gap under about 3 points is within noise: with about 1,035 test days, the standard error of an accuracy near 50% is about 1.6 points, so 3 points is about two standard errors.
 - Adding RSI, MACD, volume change and market return did not help out of sample, so they are not used.
 - **Limits:** daily direction is close to a coin flip. Fees, slippage and changing market conditions are ignored.
 
@@ -78,7 +78,7 @@ backend/.venv/bin/python -m ml.train AAPL
 
 ## Deploy
 
-The `Dockerfile` builds the frontend and backend into one image that serves both, and downloads the model at build time. It runs one worker on purpose: the model and caches live in memory. Under a test load in a 512 MB container it peaked at about 435 MB.
+The `Dockerfile` builds the frontend and backend into one image that serves both, and downloads the model at build time. It runs one worker on purpose: the model and caches live in memory. In two test runs under load in a 512 MB container (with stand-in headlines), the container's memory peaked at 424 to 432 MB, of which the app process was 402 to 415 MB.
 
 To host the frontend separately (for example on Vercel, with `frontend/` as the root), set `VITE_API_URL` to the backend's address.
 
