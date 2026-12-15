@@ -15,6 +15,7 @@ export function alignPrices(prices, days) {
   const base = out.find((c) => c != null)
   if (base == null) return null
   return {
+    close: out,
     pct: out.map((c) => (c == null ? 0 : (c / base - 1) * 100)),
     closed: days.map((d) => !traded.has(d)),
   }

@@ -73,10 +73,10 @@ function Chart({ title, note, data, tickers, domain, ref0, loading }) {
   )
 }
 
-export default function CompareView({ watchlist }) {
+export default function CompareView({ watchlist, initial }) {
   const { tickers, results, run } = useCompare()
   const [input, setInput] = useState('')
-  const [picked, setPicked] = useState([])
+  const [picked, setPicked] = useState(initial ? [initial] : [])
 
   const addPicked = (t) => setPicked((p) => (p.includes(t) || p.length >= MAX ? p : [...p, t]))
   const submitInput = (e) => {

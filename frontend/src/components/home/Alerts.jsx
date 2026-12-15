@@ -1,23 +1,7 @@
 import { useState } from 'react'
 import { signed } from '../../lib/format'
 import { dailyMap } from '../../lib/dashboard'
-
-// Alerts live in this browser and are checked against the data on screen. No email, no push.
-const KEY = 'equitylens_alerts'
-const TYPES = {
-  news_below: { label: 'news today below', start: '-0.40' },
-  price_above: { label: 'price above', start: '' },
-  price_below: { label: 'price below', start: '' },
-}
-
-function load() {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) || '[]')
-    return Array.isArray(v) ? v.filter((a) => a && TYPES[a.type] && Number.isFinite(a.value)) : []
-  } catch {
-    return []
-  }
-}
+import { ALERT_TYPES as TYPES, loadAlerts, saveAlerts } from '../../lib/alerts'
 
 const show = (type, v) => (type === 'news_below' ? signed(v) : `$${v.toFixed(2)}`)
 
@@ -35,14 +19,12 @@ function check(alert, row, today) {
 }
 
 export default function Alerts({ rows, today }) {
-  const [alerts, setAlerts] = useState(load)
+  const [alerts, setAlerts] = useState(loadAlerts)
   const [form, setForm] = useState(null)
 
   const save = (next) => {
     setAlerts(next)
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next))
-    } catch {}
+    saveAlerts(next)
   }
 
   const submit = (e) => {

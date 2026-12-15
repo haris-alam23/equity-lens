@@ -20,6 +20,11 @@ export default function App() {
   const [filter, setFilter] = useState('')
   useEffect(() => setFilter(''), [page])
 
+  // "Compare with…" on Research opens Compare with that stock already picked.
+  const [compareSeed, setCompareSeed] = useState(null)
+  useEffect(() => { if (page !== 'compare') setCompareSeed(null) }, [page])
+  const compareWith = (ticker) => { setCompareSeed(ticker); go('compare') }
+
   const openTicker = (ticker) => {
     saveRecent(withRecent(loadRecent(), ticker))
     stockData.search(ticker)
@@ -35,11 +40,11 @@ export default function App() {
         <ErrorBoundary key={page}>
           {page === 'landing' && <Landing />}
           {page === 'home' && <Home watchlist={watchlist} onOpen={openTicker} filter={filter} />}
-          {page === 'research' && <Research stockData={stockData} watchlist={watchlist} onOpen={openTicker} />}
+          {page === 'research' && <Research stockData={stockData} watchlist={watchlist} onOpen={openTicker} onCompare={compareWith} />}
           {page === 'compare' && (
             <div className="space-y-6">
               <h1 className="title">Compare</h1>
-              <CompareView watchlist={watchlist} />
+              <CompareView watchlist={watchlist} initial={compareSeed} />
             </div>
           )}
         </ErrorBoundary>
