@@ -1,6 +1,23 @@
-import yfinance as yf
+import logging
+from typing import Any, Dict, Optional
+
 import pandas as pd
-from typing import Dict, Any, Optional
+import yfinance as yf
+
+from app.services import yahoo_info
+
+log = logging.getLogger(__name__)
+
+# How far back each period reaches. The year of history is fetched once; the shorter periods are
+# cut from it, so the 52-week range, volume and dividends always come from a full year.
+PERIOD_BACK = {
+    "7d": pd.DateOffset(days=7),
+    "1mo": pd.DateOffset(months=1),
+    "3mo": pd.DateOffset(months=3),
+    "6mo": pd.DateOffset(months=6),
+    "1y": pd.DateOffset(years=1),
+}
+FULL_YEAR_DAYS = 350  # less history than this means it hasn't traded for a year
 
 
 def _compute_rsi(series: pd.Series, period: int = 14) -> pd.Series:
@@ -30,23 +47,52 @@ def _format_market_cap(value: Optional[float]) -> Optional[str]:
     return f"${value:,.0f}"
 
 
+def year_stats(full: pd.DataFrame, current_price: float) -> Dict[str, Any]:
+    """52-week range, average daily volume and dividends, worked out from a year of daily prices.
+
+    `full` is Yahoo's one-year history, before any row without a price is dropped (a dividend can
+    sit on such a row). dividend_paid is True/False when the history has dividend data, and None
+    when it does not, so "paid nothing" and "could not tell" stay different."""
+    priced = full.dropna(subset=["Close"])
+    out: Dict[str, Any] = {}
+
+    out["week_52_high"] = round(float(priced["High"].max()), 2) if "High" in priced and priced["High"].notna().any() else None
+    out["week_52_low"] = round(float(priced["Low"].min()), 2) if "Low" in priced and priced["Low"].notna().any() else None
+    first = priced.index[0]
+    out["range_from"] = first.strftime("%Y-%m-%d")
+    out["range_partial"] = (priced.index[-1] - first).days < FULL_YEAR_DAYS
+
+    vol = priced["Volume"].dropna() if "Volume" in priced else None
+    out["avg_volume"] = int(round(float(vol.mean()))) if vol is not None and len(vol) else None
+
+    if "Dividends" in full.columns:
+        paid = float(full["Dividends"].fillna(0).sum())
+        out["dividend_paid"] = paid > 0
+        out["dividend_12m"] = round(paid, 4) if paid > 0 else 0.0
+        out["dividend_yield"] = round(paid / current_price * 100, 2) if paid > 0 and current_price else None
+    else:
+        out["dividend_paid"] = None
+        out["dividend_12m"] = None
+        out["dividend_yield"] = None
+    return out
+
+
 def get_stock_data(ticker: str, period: str = "3mo") -> Dict[str, Any]:
-    """Fetch historical price data, compute moving averages, volume, RSI, and key stats."""
+    """Fetch a year of price history, compute moving averages, volume, RSI, and key stats."""
     stock = yf.Ticker(ticker)
-    hist = stock.history(period=period)
+    full = stock.history(period="1y")
     # Yahoo sometimes returns a day with no prices (seen on a dividend date). A blank value
     # can't be sent as JSON and would fail the whole request.
-    hist = hist.dropna(subset=["Close"])
+    hist = full.dropna(subset=["Close"])
 
     if hist.empty:
         raise ValueError(f"No price data found for ticker '{ticker}'. Check the symbol and try again.")
 
-    info = {}
-    try:
-        info = stock.info
-    except Exception:
-        pass
+    back = PERIOD_BACK.get(period)
+    if back is not None:
+        hist = hist[hist.index >= hist.index[-1] - back].copy()
 
+    info, details_error = yahoo_info.get_info(ticker)
     company_name = info.get("longName") or info.get("shortName") or ticker
 
     hist["ma5"] = hist["Close"].rolling(window=5).mean()
@@ -68,19 +114,17 @@ def get_stock_data(ticker: str, period: str = "3mo") -> Dict[str, Any]:
     prev_price = float(hist["Close"].iloc[-2]) if len(hist) > 1 else current_price
     price_change_pct = ((current_price - prev_price) / prev_price) * 100
 
-    # Build stats object from info
-    raw_market_cap = info.get("marketCap")
-    raw_dividend = info.get("dividendYield")
+    # Worked out from the year of prices here. Market size, P/E, EPS and beta can only come from
+    # Yahoo's company details, which may not load: then they stay empty (None).
     stats = {
-        "market_cap": _format_market_cap(raw_market_cap),
+        **year_stats(full, current_price),
+        "market_cap": _format_market_cap(info.get("marketCap")),
         "pe_ratio": round(float(info["trailingPE"]), 2) if info.get("trailingPE") is not None else None,
         "eps": round(float(info["trailingEps"]), 2) if info.get("trailingEps") is not None else None,
         "beta": round(float(info["beta"]), 2) if info.get("beta") is not None else None,
-        "week_52_high": round(float(info["fiftyTwoWeekHigh"]), 2) if info.get("fiftyTwoWeekHigh") is not None else None,
-        "week_52_low": round(float(info["fiftyTwoWeekLow"]), 2) if info.get("fiftyTwoWeekLow") is not None else None,
-        "avg_volume": int(info["averageVolume"]) if info.get("averageVolume") is not None else None,
-        # yfinance already reports this as a percentage (0.89 means 0.89%).
-        "dividend_yield": round(float(raw_dividend), 2) if raw_dividend is not None else None,
+        # None when Yahoo's company details loaded; otherwise the error class, so a blocked or
+        # rate-limited server is visible in the API response and not only in the logs.
+        "details_error": details_error,
     }
 
     return {

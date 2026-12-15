@@ -2,13 +2,26 @@ const NA = 'Not available'
 
 const volume = (v) => (v == null ? NA : v >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v.toLocaleString())
 
+const dollars = (v) => `$${v.toFixed(2)}`
+const day = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+
+// "None" only when the price history shows no dividend in the past year. If that could not be
+// worked out, it says so instead of guessing.
+function dividendRow(s) {
+  if (s.dividend_paid === true && s.dividend_yield != null) {
+    return ['Dividend yield', `${s.dividend_yield.toFixed(2)}%`, `${dollars(s.dividend_12m)} a share paid in the past 12 months, over today’s price`]
+  }
+  if (s.dividend_paid === false) return ['Dividend yield', 'None', 'No dividend was paid in the past 12 months']
+  return ['Dividend yield', NA, 'Yearly payout as a share of the price']
+}
+
 export default function KeyNumbers({ stock }) {
   const s = stock.stats || {}
   const rows = [
     ['Market size', s.market_cap ?? NA, 'What all its shares are worth together'],
     ['Price to profit (P/E)', s.pe_ratio ?? (s.eps < 0 ? 'Not profitable' : NA), 'Price divided by yearly profit per share'],
-    ['Dividend yield', s.dividend_yield == null ? 'Not reported' : `${s.dividend_yield.toFixed(2)}%`, 'Yearly payout as a share of the price'],
-    ['Average daily volume', volume(s.avg_volume), 'Shares traded on a typical day'],
+    dividendRow(s),
+    ['Average daily volume', volume(s.avg_volume), 'Shares traded on a typical day, over the past year'],
   ]
   const lo = s.week_52_low
   const hi = s.week_52_high
@@ -35,10 +48,15 @@ export default function KeyNumbers({ stock }) {
             <i style={{ left: `${at}%` }} />
           </div>
           <div className="rgl"><span>${lo.toFixed(2)}</span><span>${hi.toFixed(2)}</span></div>
-          <p className="sub">The lowest and highest price in the past year, and where it is now</p>
+          <p className="sub">{s.range_partial ? `The lowest and highest price since ${day(s.range_from)}, the first day of price history, and where it is now` : 'The lowest and highest price in the past year, and where it is now'}</p>
         </>
       )}
-      <p className="sub mt-4">Numbers from Yahoo Finance.</p>
+      {s.details_error && (
+        <p className="sub mt-4">Yahoo’s company details didn’t load, so market size and P/E are not available.</p>
+      )}
+      <p className="sub mt-4">
+        The price range, volume and dividend are worked out from the past year of daily prices from Yahoo Finance. Market size and P/E come from Yahoo’s company details.
+      </p>
     </aside>
   )
 }
