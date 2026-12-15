@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Header from './components/Header'
 import ErrorBoundary from './components/ErrorBoundary'
 import CompareView from './components/CompareView'
@@ -25,6 +25,19 @@ export default function App() {
   useEffect(() => { if (page !== 'compare') setCompareSeed(null) }, [page])
   const compareWith = (ticker) => { setCompareSeed(ticker); go('compare') }
 
+  // Page changes don't reload, so set the title and move focus to the new content ourselves.
+  const main = useRef(null)
+  const lastPage = useRef(page)
+  useEffect(() => {
+    const name = { home: 'Home', research: stockData.activeTicker || 'Research', compare: 'Compare' }[page]
+    document.title = name ? `${name} · EquityLens` : 'EquityLens'
+  }, [page, stockData.activeTicker])
+  useEffect(() => {
+    if (lastPage.current === page) return
+    lastPage.current = page
+    main.current?.focus({ preventScroll: true })
+  }, [page])
+
   const openTicker = (ticker) => {
     saveRecent(withRecent(loadRecent(), ticker))
     stockData.search(ticker)
@@ -33,19 +46,21 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
+      {/* the hash is used for routing, so this moves focus by hand */}
+      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current.focus() }}>Skip to content</a>
       <Header page={page} onSearch={openTicker} onType={setFilter} />
 
-      <main className="wrap pb-14">
+      <main id="main" ref={main} tabIndex={-1} className="wrap pb-14">
         {/* keyed by page so an error on one page doesn't stick to the next */}
         <ErrorBoundary key={page}>
           {page === 'landing' && <Landing />}
           {page === 'home' && <Home watchlist={watchlist} onOpen={openTicker} filter={filter} />}
           {page === 'research' && <Research stockData={stockData} watchlist={watchlist} onOpen={openTicker} onCompare={compareWith} />}
           {page === 'compare' && (
-            <div className="space-y-6">
+            <>
               <h1 className="title">Compare</h1>
               <CompareView watchlist={watchlist} initial={compareSeed} />
-            </div>
+            </>
           )}
         </ErrorBoundary>
         <p className="foot">

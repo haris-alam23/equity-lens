@@ -157,6 +157,7 @@ export default function Research({ stockData, watchlist, onOpen, onCompare }) {
 
   return (
     <>
+      {!activeTicker && <h1 className="sr-only">Research</h1>}
       <SearchBar onSearch={onOpen} current={activeTicker} />
       {activeTicker ? (
         <StockView key={activeTicker} stockData={stockData} watchlist={watchlist} onCompare={onCompare} />

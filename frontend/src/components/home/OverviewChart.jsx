@@ -13,7 +13,7 @@ function ticks(min, max) {
 }
 
 // Every watchlist stock as % price change over the window, drawn as plain SVG.
-export default function OverviewChart({ days, series, active, day, onDay }) {
+export default function OverviewChart({ days, series, active, day, onDay, period = '30 days' }) {
   const [height, setHeight] = useState(340)
   const measure = (el) => el && el.clientHeight && el.clientHeight !== height && setHeight(el.clientHeight)
 
@@ -97,7 +97,7 @@ export default function OverviewChart({ days, series, active, day, onDay }) {
       </div>
       <div className="key">
         <span>
-          <span className="lg"><i style={{ background: 'var(--pos)' }} />Up over 30 days</span>
+          <span className="lg"><i style={{ background: 'var(--pos)' }} />Up over {period}</span>
           <span className="lg"><i style={{ background: 'var(--neg)' }} />Down</span>
           <span className="lg"><i style={{ background: 'var(--ink)', height: 5 }} />The stock you point at</span>
         </span>

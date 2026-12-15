@@ -56,7 +56,7 @@ export default function Header({ page, onSearch, onType }) {
           <a key={id} href={`#${id}`} aria-current={current === id ? 'page' : undefined}>{label}</a>
         ))}
       </nav>
-      <form className="find" role="search" onSubmit={submit}>
+      <form className="find" role="search" aria-label="Quick search" onSubmit={submit}>
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
           <circle cx="7" cy="7" r="5" fill="none" stroke="#93B8A6" strokeWidth="1.8" />
           <path d="M11 11l3.5 3.5" stroke="#93B8A6" strokeWidth="1.8" strokeLinecap="round" />

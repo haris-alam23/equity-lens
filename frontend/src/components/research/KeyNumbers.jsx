@@ -22,7 +22,7 @@ export default function KeyNumbers({ stock }) {
           <div key={term}>
             <dt>{term}</dt>
             <dd>{value}</dd>
-            <small>{meaning}</small>
+            <dd className="note">{meaning}</dd>
           </div>
         ))}
       </dl>

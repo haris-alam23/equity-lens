@@ -54,7 +54,7 @@ function FeatureImportanceChart({ features }) {
 
   return (
     <div>
-      <p className="text-xs font-semibold text-mute uppercase tracking-wider mb-3">
+      <p className="text-sm font-semibold mb-3">
         Feature Importance
       </p>
       <div className="space-y-2.5">
@@ -100,7 +100,7 @@ function Stat({ label, value, sub }) {
 const pct = (x) => `${(x * 100).toFixed(1)}%`
 
 export default function PredictionCard({ data, loading, error, onRetry }) {
-  if (loading) return <LoadingCard type="prediction" />
+  if (loading) return <LoadingCard title="Testing the model. The first run for a stock takes a few seconds…" />
   if (error) return <ErrorCard title="Next-Day Direction Model" message={error} onRetry={onRetry} />
   if (!data) return null
 
@@ -109,7 +109,7 @@ export default function PredictionCard({ data, loading, error, onRetry }) {
 
   return (
     <div className="card">
-      <h3 className="text-xs font-semibold tracking-widest mb-4 uppercase" style={{ color: 'var(--accent)' }}>
+      <h3 className="panel-title">
         Next-Day Direction Model
       </h3>
 
@@ -117,7 +117,7 @@ export default function PredictionCard({ data, loading, error, onRetry }) {
       <p
         className="text-sm px-3 py-2 rounded mb-4"
         style={{
-          background: noEdge ? 'var(--ground)' : 'var(--ground)',
+          background: 'var(--ground)',
           color: noEdge ? 'var(--accent)' : 'var(--pos)',
         }}
       >
@@ -134,9 +134,9 @@ export default function PredictionCard({ data, loading, error, onRetry }) {
       {/* Latest model output, shown plainly and muted when there is no edge */}
       <div
         className="p-4 rounded-xl border mb-3"
-        style={{ background: 'var(--ground)', borderColor: 'var(--line)', opacity: noEdge ? 0.75 : 1 }}
+        style={{ background: 'var(--ground)', borderColor: 'var(--line)' }}
       >
-        <p className="text-xs font-semibold text-mute uppercase tracking-wider mb-1">
+        <p className="text-sm font-semibold mb-1">
           Model output for the day after {as_of}
         </p>
         <p className="text-sm text-ink mb-3">
@@ -156,7 +156,7 @@ export default function PredictionCard({ data, loading, error, onRetry }) {
       )}
 
       <details className="mt-3">
-        <summary className="text-xs text-mute cursor-pointer hover:text-ink">About this model</summary>
+        <summary className="min-h-[44px] flex items-center text-sm text-mute cursor-pointer hover:text-ink">About this model</summary>
         <div className="text-xs text-mute leading-relaxed mt-2 space-y-2">
           <p>
             <span className="text-mute">What it predicts:</span> whether the next trading day's close will be

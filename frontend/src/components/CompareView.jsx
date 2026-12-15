@@ -1,74 +1,87 @@
 import { useState } from 'react'
-import { LineChart, Line, XAxis, YAxis, Tooltip, ReferenceLine, Legend, ResponsiveContainer } from 'recharts'
 import { useCompare } from '../hooks/useCompare'
-import LoadingCard from './LoadingCard'
-import { EmptyCard } from './StateCard'
-import Watchlist from './Watchlist'
+import OverviewChart from './home/OverviewChart'
+import { ErrorCard } from './StateCard'
+import { alignPrices, dailyMap, DAYS } from '../lib/dashboard'
+import { lastDays, longDay, shortDay, signed, percent, marketDay } from '../lib/format'
+import { sentimentColor, toneColor } from '../lib/sentimentColor'
 
-const COLORS = ['var(--ink)', 'var(--pos)', 'var(--teal)']
 const MAX = 3
-const sign = (n) => (n > 0 ? '+' : '')
-const dash = <span className="text-mute">—</span>
 
 function periodReturn(prices) {
   if (!prices || prices.length < 2) return null
-  return ((prices[prices.length - 1].close / prices[0].close) - 1) * 100
+  return (prices[prices.length - 1].close / prices[0].close - 1) * 100
 }
 
-function Cell({ r, children }) {
-  return <td className="py-2 pr-4 align-top text-sm font-mono text-ink">{children}</td>
-}
+// One 30-day news strip per stock, on the same days so they can be read against each other.
+function NewsStrips({ tickers, results }) {
+  const [day, setDay] = useState(null)
+  const days = lastDays(DAYS)
+  const d = day ?? DAYS - 1
+  const rows = tickers.map((t) => ({ ticker: t, news: results[t].data.sentiment, error: results[t].errors.sentiment }))
+  const describe = (r) => {
+    if (!r.news) return r.error ? 'unavailable' : 'loading…'
+    const v = dailyMap(r.news).get(days[d])
+    return v ? signed(v.avg_score) : 'no news'
+  }
+  const move = (i) => setDay(Math.max(0, Math.min(DAYS - 1, i)))
+  const keys = (e) => {
+    const next = { ArrowLeft: d - 1, ArrowRight: d + 1, Home: 0, End: DAYS - 1 }[e.key]
+    if (next === undefined) return
+    e.preventDefault()
+    move(next)
+  }
 
-function Row({ label, tickers, render, hint }) {
   return (
-    <tr className="border-t border-line">
-      <th className="py-2 pr-4 text-left align-top text-xs font-normal text-mute whitespace-nowrap">
-        {label}
-        {hint && <span className="block text-mute">{hint}</span>}
-      </th>
-      {tickers.map((t) => <Cell key={t}>{render(t)}</Cell>)}
-    </tr>
-  )
-}
-
-function rebasedSeries(tickers, results) {
-  const dates = new Set()
-  tickers.forEach((t) => results[t]?.data.stock?.prices.forEach((p) => dates.add(p.date)))
-  const base = {}
-  tickers.forEach((t) => { base[t] = results[t]?.data.stock?.prices[0]?.close })
-  const map = new Map([...dates].sort().map((d) => [d, { date: d }]))
-  tickers.forEach((t) => results[t]?.data.stock?.prices.forEach((p) => { map.get(p.date)[t] = +((p.close / base[t]) * 100).toFixed(2) }))
-  return [...map.values()]
-}
-
-function sentimentSeries(tickers, results) {
-  const map = new Map()
-  tickers.forEach((t) => results[t]?.data.sentiment?.daily.forEach((d) => {
-    if (!map.has(d.date)) map.set(d.date, { date: d.date })
-    map.get(d.date)[t] = d.avg_score
-  }))
-  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date))
-}
-
-function Chart({ title, note, data, tickers, domain, ref0, loading }) {
-  if (loading) return <LoadingCard title={`Loading ${title.toLowerCase()}…`} />
-  if (!data.length) return <EmptyCard title={title} message="No data to draw for these tickers." />
-  return (
-    <div className="card">
-      <h3 className="text-xs font-semibold tracking-widest uppercase mb-1" style={{ color: 'var(--accent)' }}>{title}</h3>
-      <p className="text-xs text-mute mb-3">{note}</p>
-      <ResponsiveContainer width="100%" height={240}>
-        <LineChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-          <XAxis dataKey="date" tick={{ fill: 'var(--mute)', fontSize: 10 }} tickFormatter={(d) => d.slice(5)} axisLine={false} tickLine={false} minTickGap={28} />
-          <YAxis domain={domain} tick={{ fill: 'var(--mute)', fontSize: 10 }} axisLine={false} tickLine={false} width={36} />
-          {ref0 != null && <ReferenceLine y={ref0} stroke="var(--line)" />}
-          <Tooltip contentStyle={{ background: 'var(--ground)', border: '1px solid var(--line)', borderRadius: 6, fontSize: 12 }} />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
-          {tickers.map((t, i) => (
-            <Line key={t} dataKey={t} stroke={COLORS[i]} strokeWidth={2} dot={domain[0] === -1 ? { r: 2 } : false} connectNulls />
-          ))}
-        </LineChart>
-      </ResponsiveContainer>
+    <div className="chart">
+      <div className="read">
+        <b>{day == null ? 'Today, ' : ''}{longDay(days[d])}</b>
+        {rows.map((r) => <span key={r.ticker}>{r.ticker} <b className="text-ink">{describe(r)}</b></span>)}
+      </div>
+      <div
+        className="scrub strips"
+        role="slider"
+        tabIndex={0}
+        aria-label="Day shown on the news strips"
+        aria-valuemin={0}
+        aria-valuemax={DAYS - 1}
+        aria-valuenow={d}
+        aria-valuetext={`${longDay(days[d])}: ${rows.map((r) => `${r.ticker} ${describe(r)}`).join(', ')}`}
+        onPointerLeave={() => setDay(null)}
+        onKeyDown={keys}
+        onBlur={() => setDay(null)}
+      >
+        {rows.map((r) => {
+          const byDay = dailyMap(r.news)
+          return (
+            <div key={r.ticker} className="strip">
+              <b>{r.ticker}</b>
+              <div
+                className={`ribbon${r.news ? '' : r.error ? ' off' : ' wait'}`}
+                onPointerMove={(e) => {
+                  const box = e.currentTarget.getBoundingClientRect()
+                  move(Math.floor(((e.clientX - box.left) / box.width) * DAYS))
+                }}
+              >
+                {days.map((iso, i) => {
+                  const v = byDay.get(iso)
+                  const on = day != null && i === d ? ' on' : ''
+                  return v
+                    ? <i key={iso} className={on} style={{ background: sentimentColor(v.avg_score) }} />
+                    : <i key={iso} className={(r.news ? 'nn' : '') + on} />
+                })}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="ends plain strip-ends"><span>{shortDay(days[0])}</span><span>{shortDay(days[DAYS - 1])}</span></div>
+      <div className="key"><span className="scale">Negative<i />Positive<span className="ml-3"><span className="nn-sw" /> No news</span></span></div>
+      {rows.some((r) => r.news?.missing_sources?.length) && (
+        <p className="mt-2 text-sm text-neg">
+          A news source didn’t answer for {rows.filter((r) => r.news?.missing_sources?.length).map((r) => r.ticker).join(', ')}, so those rest on fewer headlines than usual.
+        </p>
+      )}
     </div>
   )
 }
@@ -77,126 +90,129 @@ export default function CompareView({ watchlist, initial }) {
   const { tickers, results, run } = useCompare()
   const [input, setInput] = useState('')
   const [picked, setPicked] = useState(initial ? [initial] : [])
+  const [pointed, setPointed] = useState(null)
+  const [day, setDay] = useState(null)
 
   const addPicked = (t) => setPicked((p) => (p.includes(t) || p.length >= MAX ? p : [...p, t]))
-  const submitInput = (e) => {
+  const submit = (e) => {
     e.preventDefault()
     const t = input.trim().toUpperCase()
     if (t) addPicked(t)
     setInput('')
   }
   const loading = tickers.some((t) => Object.values(results[t]?.loading || {}).some(Boolean))
+  const full = picked.length >= MAX
+  const suggestions = watchlist.list.filter((t) => !picked.includes(t))
 
   // Errors are spelled out once per data source (showError); other rows of that source show a dash.
   const cell = (t, key, render, showError = false) => {
     const r = results[t]
-    if (!r) return dash
+    if (!r) return '–'
     if (r.loading[key]) return <span className="text-mute">loading…</span>
-    if (r.errors[key]) return showError ? <span className="text-xs text-neg font-sans">{r.errors[key]}</span> : dash
-    return r.data[key] ? render(r.data[key]) : dash
+    if (r.errors[key]) return showError ? <span className="text-neg text-sm">{r.errors[key]}</span> : '–'
+    return r.data[key] ? render(r.data[key]) : '–'
   }
+  const pc = (v) => `${(v * 100).toFixed(1)}%`
+  const rows = [
+    ['Price', (t) => cell(t, 'stock', (s) => `$${s.current_price.toFixed(2)}`, true)],
+    ['Last trading day', (t) => cell(t, 'stock', (s) => <span style={{ color: s.price_change_pct >= 0 ? 'var(--pos)' : 'var(--neg)' }}>{signed(s.price_change_pct)}%</span>)],
+    ['3-month change', (t) => cell(t, 'stock', (s) => { const r = periodReturn(s.prices); return r == null ? '–' : percent(r) })],
+    ['Market size', (t) => cell(t, 'stock', (s) => s.stats?.market_cap ?? '–')],
+    ['Price to profit (P/E)', (t) => cell(t, 'stock', (s) => s.stats?.pe_ratio ?? '–')],
+    ['News score, 30 days', (t) => cell(t, 'sentiment', (s) => (s.count === 0 ? <span className="text-mute text-sm">{s.message}</span> : (
+      <><span style={{ color: toneColor(s.avg_score) }}>{signed(s.avg_score)}</span> <small>{s.count} headlines</small></>
+    )), true)],
+    ['Good / bad headlines', (t) => cell(t, 'sentiment', (s) => (s.count === 0 ? '–' : `${s.pct_positive.toFixed(0)}% / ${s.pct_negative.toFixed(0)}%`))],
+    ['Model accuracy', (t) => cell(t, 'prediction', (p) => pc(p.evaluation.accuracy), true)],
+    ['Guessing the usual way', (t) => cell(t, 'prediction', (p) => pc(p.evaluation.baseline_accuracy))],
+    ['Model verdict', (t) => cell(t, 'prediction', (p) => (
+      <span className="text-sm">{p.evaluation.has_edge ? 'Beats guessing' : 'No better than guessing'} <small>over {p.evaluation.test_days.toLocaleString()} days</small></span>
+    ))],
+  ]
+
+  // Chart days run from the first price in the 3-month window to today.
+  const first = tickers.map((t) => results[t]?.data.stock?.prices[0]?.date).filter(Boolean).sort()[0]
+  const span = first ? Math.round((Date.parse(marketDay()) - Date.parse(first)) / 86400000) + 1 : 0
+  const days = lastDays(span)
+  const series = tickers.flatMap((t) => {
+    const prices = results[t]?.data.stock?.prices
+    const aligned = prices && span && alignPrices(prices, days)
+    return aligned ? [{ ticker: t, ...aligned }] : []
+  })
+  const active = tickers.includes(pointed) ? pointed : tickers[0]
+  const priceWait = tickers.some((t) => results[t]?.loading.stock)
 
   return (
-    <div className="space-y-6">
-      <div className="card">
-        <h3 className="text-xs font-semibold tracking-widest uppercase mb-3" style={{ color: 'var(--accent)' }}>
-          Compare up to {MAX} tickers
-        </h3>
-        <form onSubmit={submitInput} className="flex gap-2 mb-3">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value.toUpperCase())}
-            placeholder="Add a ticker (e.g. MSFT)"
-            aria-label="Ticker to add to comparison"
-            disabled={picked.length >= MAX}
-            className="flex-1 rounded-lg px-3 py-2 text-sm font-mono"
-            style={{ background: 'var(--ground)', border: '1px solid var(--line)', color: 'white' }}
-            spellCheck={false}
-            autoComplete="off"
-          />
-          <button type="submit" disabled={!input.trim() || picked.length >= MAX} className="px-4 py-2 rounded-lg text-sm text-ink disabled:opacity-40" style={{ border: '1px solid var(--line)' }}>
-            Add
+    <>
+      <p className="text-mute">Put two or three stocks side by side.</p>
+      <form className="rsearch" onSubmit={submit}>
+        <input value={input} onChange={(e) => setInput(e.target.value)} aria-label="Ticker to add to the comparison"
+          placeholder={full ? 'Three is the limit' : 'Add a ticker'} disabled={full} spellCheck={false} autoComplete="off" />
+        {input.trim() && <button type="submit" className="btn-solid">Add</button>}
+      </form>
+      <div className="rtry">
+        {picked.length === 0 ? 'Nothing picked yet.' : 'Comparing'}
+        {picked.map((t) => (
+          <button key={t} type="button" className="chip" aria-pressed="true" aria-label={`Remove ${t}`} onClick={() => setPicked((p) => p.filter((x) => x !== t))}>
+            {t} <span aria-hidden="true">×</span>
           </button>
-        </form>
-        <div className="flex flex-wrap items-center gap-2 mb-4 min-h-[28px]">
-          {picked.length === 0 && <span className="text-xs text-mute">Pick 2 or 3 tickers, typed above or from your watchlist.</span>}
-          {picked.map((t, i) => (
-            <span key={t} className="inline-flex items-center rounded-md text-xs font-mono" style={{ border: `1px solid ${COLORS[i]}`, color: COLORS[i] }}>
-              <span className="px-2 py-1">{t}</span>
-              <button onClick={() => setPicked((p) => p.filter((x) => x !== t))} aria-label={`Remove ${t}`} className="px-1.5 py-1 opacity-70 hover:opacity-100">×</button>
-            </span>
-          ))}
-        </div>
-        <button
-          onClick={() => run(picked)}
-          disabled={picked.length < 2 || loading}
-          className="px-5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
-          style={{ background: 'var(--teal)' }}
-        >
-          {loading ? 'Comparing…' : 'Compare'}
-        </button>
+        ))}
       </div>
+      {suggestions.length > 0 && (
+        <div className="rtry">
+          From your watchlist
+          {suggestions.map((t) => <button key={t} type="button" className="chip" disabled={full} onClick={() => addPicked(t)}>{t}</button>)}
+        </div>
+      )}
+      <button type="button" className="btn-solid mt-5" onClick={() => run(picked)} disabled={picked.length < 2 || loading}>
+        {loading ? 'Comparing…' : 'Compare'}
+      </button>
+      {picked.length < 2 && <span className="ml-3 text-sm text-mute">Pick at least two.</span>}
 
-      <Watchlist list={watchlist.list} onSelect={addPicked} onRemove={watchlist.remove} actionLabel="Add to comparison:" />
-
-      {tickers.length === 0 && <EmptyCard message="No comparison yet. Add two or three tickers and press Compare." />}
-      {tickers.length === 1 && <EmptyCard message="Those were the same ticker. Add a different one to compare." />}
+      {tickers.length === 1 && <p role="alert" className="mt-4 text-neg">Those were the same ticker. Add a different one.</p>}
 
       {tickers.length >= 2 && (
         <>
-          <div className="card overflow-x-auto">
-            <table className="w-full min-w-[480px]">
-              <thead>
-                <tr>
-                  <th />
-                  {tickers.map((t, i) => (
-                    <th key={t} className="text-left pb-2 pr-4">
-                      <span className="font-mono text-base" style={{ color: COLORS[i] }}>{t}</span>
-                      <span className="block text-xs font-normal text-mute">{results[t]?.data.stock?.company_name || ''}</span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                <Row label="Price" tickers={tickers} render={(t) => cell(t, 'stock', (s) => `$${s.current_price.toFixed(2)}`, true)} />
-                <Row label="Last day" tickers={tickers} render={(t) => cell(t, 'stock', (s) => `${sign(s.price_change_pct)}${s.price_change_pct.toFixed(2)}%`)} />
-                <Row label="3-month return" hint="first to last close" tickers={tickers}
-                     render={(t) => cell(t, 'stock', (s) => { const r = periodReturn(s.prices); return r == null ? dash : `${sign(r)}${r.toFixed(1)}%` })} />
-                <Row label="Market cap" tickers={tickers} render={(t) => cell(t, 'stock', (s) => s.stats?.market_cap ?? dash)} />
-                <Row label="P/E (trailing)" tickers={tickers} render={(t) => cell(t, 'stock', (s) => s.stats?.pe_ratio ?? dash)} />
-                <Row label="News sentiment" hint="avg score, −1 to +1" tickers={tickers}
-                     render={(t) => cell(t, 'sentiment', (s) => s.count === 0 ? <span className="text-xs font-sans text-mute">No recent news found</span> : `${sign(s.avg_score)}${s.avg_score.toFixed(2)}  (${s.count} headlines)`, true)} />
-                <Row label="Positive / negative" tickers={tickers}
-                     render={(t) => cell(t, 'sentiment', (s) => s.count === 0 ? dash : `${s.pct_positive.toFixed(0)}% / ${s.pct_negative.toFixed(0)}%`)} />
-                <Row label="Model accuracy" hint="walk-forward" tickers={tickers}
-                     render={(t) => cell(t, 'prediction', (p) => `${(p.evaluation.accuracy * 100).toFixed(1)}%`, true)} />
-                <Row label="Baseline" hint="always predict majority" tickers={tickers}
-                     render={(t) => cell(t, 'prediction', (p) => `${(p.evaluation.baseline_accuracy * 100).toFixed(1)}%`)} />
-                <Row label="Test days" tickers={tickers} render={(t) => cell(t, 'prediction', (p) => p.evaluation.test_days.toLocaleString())} />
-                <Row label="Model verdict" tickers={tickers}
-                     render={(t) => cell(t, 'prediction', (p) => (
-                       <span className="text-xs font-sans" style={{ color: p.evaluation.has_edge ? 'var(--pos)' : 'var(--accent)' }}>
-                         {p.evaluation.has_edge ? 'Beat baseline beyond noise' : 'No reliable edge over the baseline'}
-                       </span>
-                     ))} />
-              </tbody>
-            </table>
-          </div>
+          <h2 className="mh3">Price change over 3 months</h2>
+          {tickers.filter((t) => results[t]?.errors.stock).map((t) => (
+            <div key={t} className="mt-3"><ErrorCard title={t} message={results[t].errors.stock} /></div>
+          ))}
+          {priceWait ? (
+            <div className="shimmer mt-5 h-80 rounded-3xl" role="status" aria-label="Loading prices" />
+          ) : series.length > 0 ? (
+            <OverviewChart days={days} series={series} active={active} day={day} onDay={setDay} period="3 months" />
+          ) : null}
 
-          <Chart
-            title="Price, rebased to 100"
-            note="Each line starts at 100 on the first day of the 3-month window, so you compare change, not price level."
-            loading={tickers.some((t) => results[t]?.loading.stock)}
-            data={rebasedSeries(tickers, results)} tickers={tickers} domain={['auto', 'auto']} ref0={100}
-          />
-          <Chart
-            title="Daily news sentiment · 30 days"
-            note="Average FinBERT score per day. Days without scored headlines are skipped."
-            loading={tickers.some((t) => results[t]?.loading.sentiment)}
-            data={sentimentSeries(tickers, results)} tickers={tickers} domain={[-1, 1]} ref0={0}
-          />
+          <h2 className="mh3">News mood, last 30 days</h2>
+          <NewsStrips tickers={tickers} results={results} />
+
+          <h2 className="mh3">Side by side</h2>
+          <table className="cmp">
+            <thead>
+              <tr>
+                <td />
+                {tickers.map((t) => (
+                  <th key={t} scope="col">
+                    <button type="button" aria-pressed={t === active} title={`Highlight ${t} on the chart`}
+                      onClick={() => setPointed(t)} onPointerEnter={() => setPointed(t)} onFocus={() => setPointed(t)}>
+                      {t}
+                    </button>
+                    <small>{results[t]?.data.stock?.company_name || ''}</small>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([label, render]) => (
+                <tr key={label}>
+                  <th scope="row">{label}</th>
+                  {tickers.map((t) => <td key={t}>{render(t)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </>
       )}
-    </div>
+    </>
   )
 }

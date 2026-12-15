@@ -130,7 +130,7 @@ export default function PriceChart({ data: initialData, loading: externalLoading
   return (
     <div className="card">
       {/* Header row: ticker info + timeframe pills */}
-      <div className="flex items-start justify-between mb-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
           <h2 className="text-xl font-bold">{ticker}</h2>
           <p className="text-sm text-mute">{company_name}</p>
@@ -139,11 +139,11 @@ export default function PriceChart({ data: initialData, loading: externalLoading
           <div className="text-right">
             <p className="text-2xl font-bold font-mono">${current_price.toFixed(2)}</p>
             <p className={`text-sm font-semibold ${isPositive ? 'text-pos' : 'text-neg'}`}>
-              {isPositive ? '+' : ''}{price_change_pct.toFixed(2)}% today
+              {isPositive ? '+' : ''}{price_change_pct.toFixed(2)}% last trading day
             </p>
           </div>
           {/* Timeframe selector pills */}
-          <div className="flex gap-1">
+          <div className="flex flex-wrap justify-end gap-1">
             {TIMEFRAMES.map(({ label, value }) => (
               <button
                 key={value}
@@ -165,7 +165,7 @@ export default function PriceChart({ data: initialData, loading: externalLoading
 
       {/* Loading overlay indicator */}
       {innerLoading && (
-        <p className="text-xs text-mute animate-pulse mb-2">Updating chart…</p>
+        <p role="status" className="text-xs text-mute mb-2">Updating chart…</p>
       )}
       {innerError && (
         <p className="text-xs text-neg mb-2">{innerError}</p>

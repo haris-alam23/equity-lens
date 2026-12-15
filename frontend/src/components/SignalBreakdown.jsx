@@ -70,13 +70,13 @@ function ModelView({ prediction }) {
 function Column({ title, loading, loadingText, error, onRetry, data, children }) {
   return (
     <section aria-busy={loading}>
-      <h4 className="text-xs font-semibold uppercase tracking-widest text-mute mb-2">{title}</h4>
+      <h4 className="font-semibold mb-2">{title}</h4>
       {loading ? (
-        <p className="text-sm text-mute animate-pulse">{loadingText}</p>
+        <p role="status" className="text-sm text-mute">{loadingText}</p>
       ) : error ? (
         <>
           <p role="alert" className="text-sm text-neg">{error}</p>
-          <button onClick={onRetry} className="mt-2 text-xs underline text-mute hover:text-ink">Try again</button>
+          <button type="button" onClick={onRetry} className="chip mt-2">Try again</button>
         </>
       ) : data ? (
         children
@@ -90,7 +90,7 @@ function Column({ title, loading, loadingText, error, onRetry, data, children })
 export default function SignalBreakdown({ data, loading, errors, onRetry }) {
   return (
     <div className="card">
-      <h3 className="text-xs font-semibold tracking-widest uppercase mb-1" style={{ color: 'var(--accent)' }}>
+      <h3 className="panel-title">
         Signal Breakdown
       </h3>
       <p className="text-xs text-mute mb-4">

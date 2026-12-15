@@ -18,7 +18,7 @@ export default function SearchBar({ onSearch, current }) {
 
   return (
     <>
-      <form className="rsearch" role="search" onSubmit={submit}>
+      <form className="rsearch" role="search" aria-label="Stock lookup" onSubmit={submit}>
         <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true">
           <circle cx="7" cy="7" r="5" fill="none" stroke="#93B8A6" strokeWidth="1.6" />
           <path d="M11 11l3.5 3.5" stroke="#93B8A6" strokeWidth="1.6" strokeLinecap="round" />
