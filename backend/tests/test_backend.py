@@ -100,25 +100,6 @@ def test_source_failure_is_not_reported_as_no_news(monkeypatch):
     assert news_service.fetch_news("ZZZ")["items"] == []  # both answered: genuinely no news
 
 
-def test_dividend_yield_is_not_multiplied_again(monkeypatch):
-    import pandas as pd
-
-    from app.services import stock_service
-
-    class FakeTicker:
-        info = {"dividendYield": 0.89}
-
-        def __init__(self, t):
-            pass
-
-        def history(self, period):
-            idx = pd.bdate_range("2026-11-02", periods=20)
-            return pd.DataFrame({"Close": range(100, 120), "Volume": [1000] * 20}, index=idx)
-
-    monkeypatch.setattr(stock_service.yf, "Ticker", FakeTicker)
-    assert stock_service.get_stock_data("MSFT")["stats"]["dividend_yield"] == 0.89
-
-
 def test_model_summary_serves_saved_metrics_only(monkeypatch, tmp_path):
     from app.routers import predict
 

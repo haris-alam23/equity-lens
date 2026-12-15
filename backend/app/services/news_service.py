@@ -15,6 +15,8 @@ import feedparser
 import httpx
 import yfinance as yf
 
+from app.services import yahoo_info
+
 log = logging.getLogger(__name__)
 
 GOOGLE_NEWS_URL = "https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en"
@@ -124,11 +126,8 @@ def fetch_google_news(ticker: str, company_name: Optional[str]) -> Optional[List
 
 
 def get_company_name(ticker: str) -> Optional[str]:
-    try:
-        info = yf.Ticker(ticker).info
-        return info.get("shortName") or info.get("longName")
-    except Exception:
-        return None
+    info, _ = yahoo_info.get_info(ticker)  # failures are logged there
+    return info.get("shortName") or info.get("longName")
 
 
 _news_cache: Dict[str, Any] = {}
