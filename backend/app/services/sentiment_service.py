@@ -7,8 +7,9 @@ from zoneinfo import ZoneInfo
 from app.services import news_service, nlp
 from app.services.relevance import company_aliases, names_company
 
-# Up to 8 a day so one busy day can't crowd out the rest; 100 bounds the work per stock.
-MAX_HEADLINES = 100
+# 30 per stock keeps scoring time and memory low enough for a 0.1 CPU, 512 MB server. They are
+# picked one day at a time, newest first; the daily cap stops one busy day filling the set.
+MAX_HEADLINES = 30
 MAX_PER_DAY = 8
 WINDOW_DAYS = 30
 TOP_N = 5

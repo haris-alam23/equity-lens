@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 
 MODEL_REPO = "Xenova/finbert"  # int8 ONNX export of ProsusAI/finbert
 MODEL_FILES = ("onnx/model_int8.onnx", "tokenizer.json", "config.json")
-BATCH_SIZE = 16
+BATCH_SIZE = 8
 MAX_LENGTH = 64
 RETRY_AFTER_SECONDS = 300
 SCORE_CACHE_MAX = 3000  # a full watchlist of 20 is about 2,000 headlines
@@ -55,7 +55,10 @@ def _load() -> bool:
             tok.enable_truncation(max_length=MAX_LENGTH)
             tok.enable_padding()  # pad each batch to its longest sequence
             opts = ort.SessionOptions()
-            opts.intra_op_num_threads = 2
+            # The server has a fraction of one CPU. Extra or busy-waiting threads spend that
+            # quota doing nothing: at 0.1 CPU, one non-spinning thread was ~40% faster than two.
+            opts.intra_op_num_threads = 1
+            opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
             # The CPU arena keeps the largest buffers ever requested; with variable-length headline
             # batches that is wasted memory on a small instance. Disable it and the shape-based planner.
             opts.enable_cpu_mem_arena = False

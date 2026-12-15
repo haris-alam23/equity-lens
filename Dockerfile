@@ -23,6 +23,8 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 ENV HF_HOME=/app/.hf-cache
 COPY backend/scripts/download_model.py ./download_model.py
 RUN python download_model.py && rm download_model.py
+# The model is in the image now, so don't contact Hugging Face again when the server starts.
+ENV HF_HUB_OFFLINE=1
 
 # Copy backend and ML module
 COPY backend/ ./backend/
@@ -33,6 +35,11 @@ COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
 # Fewer glibc malloc arenas: threaded Python otherwise fragments memory (measured ~30 MB saved).
 ENV MALLOC_ARENA_MAX=2
+# One thread for numeric libraries: the free server has a fraction of one CPU.
+ENV OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+
+# Compile ahead of time so startup doesn't have to.
+RUN python -m compileall -q backend/app ml
 
 WORKDIR /app/backend
 
