@@ -24,10 +24,15 @@ async function run(ticker, kind, request) {
   }
 }
 
+// Scoring is slow on the server, so opening the page doesn't start it; the person asks for it.
+// Once asked, it stays on until the page is reloaded.
+let scoring = false
+
 // Scoring headlines is the heavy part on the server, so ask for one stock at a time.
 let newsQueue = Promise.resolve()
 
 function load(ticker, kind, force = false) {
+  if (kind === 'news' && !scoring) return
   const cur = store.get(ticker)?.[kind]
   if (cur?.loading) return
   if (!force && cur && !cur.error && Date.now() - cur.at < TTL[kind]) return
@@ -74,5 +79,12 @@ export function useDashboard(tickers) {
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const retry = useCallback((t, kind) => load(t, kind, true), [])
-  return { entry: (t) => store.get(t) || {}, retry }
+  const scoreNews = useCallback(() => {
+    scoring = true
+    version++
+    listeners.forEach((f) => f())
+    tickers.forEach((t) => load(t, 'news'))
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  return { entry: (t) => store.get(t) || {}, retry, scoring, scoreNews }
 }

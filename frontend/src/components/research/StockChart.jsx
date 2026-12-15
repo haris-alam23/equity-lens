@@ -7,7 +7,7 @@ const W = 900
 const H = 300
 
 // Price line and area with each day's news color directly underneath, on the same x positions.
-export default function StockChart({ name, days, aligned, news, newsError }) {
+export default function StockChart({ name, days, aligned, news, newsError, newsIdle }) {
   const [day, setDay] = useState(null)
   const n = days.length
   const d = day ?? n - 1
@@ -27,7 +27,7 @@ export default function StockChart({ name, days, aligned, news, newsError }) {
   const mood = byDay.get(days[d])
   const moodText = mood
     ? `${signed(mood.avg_score)} from ${mood.count} headline${mood.count === 1 ? '' : 's'}`
-    : news ? 'no news' : newsError ? 'unavailable' : 'loading…'
+    : news ? 'no news' : newsError ? 'unavailable' : newsIdle ? 'not scored yet' : 'loading…'
 
   const move = (i) => setDay(Math.max(0, Math.min(n - 1, i)))
   const scrub = (e) => {
@@ -82,7 +82,7 @@ export default function StockChart({ name, days, aligned, news, newsError }) {
           {day != null && <i className="cross" style={{ left: `${((d + 0.5) / n) * 100}%` }} />}
           {price != null && <i className="dot" style={{ left: `${((d + 0.5) / n) * 100}%`, top: `${(y(price) / H) * 100}%` }} />}
         </div>
-        <div className={`ribbon${news ? '' : newsError ? ' off' : ' wait'}`} role="img" aria-label={`${name}: daily news sentiment, last ${n} days`}>
+        <div className={`ribbon${news ? '' : newsError || newsIdle ? ' off' : ' wait'}`} role="img" aria-label={`${name}: daily news sentiment, last ${n} days`}>
           {days.map((iso, i) => {
             const v = byDay.get(iso)
             const on = day != null && i === d ? ' on' : ''

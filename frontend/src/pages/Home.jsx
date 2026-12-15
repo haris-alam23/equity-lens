@@ -8,7 +8,7 @@ import WatchPanel from '../components/home/WatchPanel'
 import ModelCheck from '../components/home/ModelCheck'
 
 export default function Home({ watchlist, onOpen, filter = '' }) {
-  const { entry, retry } = useDashboard(watchlist.list)
+  const { entry, retry, scoring, scoreNews } = useDashboard(watchlist.list)
   const [pointed, setPointed] = useState(null)
   const [day, setDay] = useState(null)
   const days = lastDays(DAYS)
@@ -16,7 +16,7 @@ export default function Home({ watchlist, onOpen, filter = '' }) {
   const rows = watchlist.list.map((ticker) => {
     const e = entry(ticker)
     const price = e.price || { loading: true }
-    const news = e.news || { loading: true }
+    const news = e.news || (scoring ? { loading: true } : { idle: true })
     return { ticker, price, news, name: price.data?.company_name || ticker }
   })
   const q = filter.trim().toLowerCase()
@@ -38,10 +38,17 @@ export default function Home({ watchlist, onOpen, filter = '' }) {
           <h1 className="title" id="overview-title">Your stocks, last 30 days</h1>
           <p className="ovl">
             {rows.length === 0 ? 'Add a stock to your watchlist to start.'
+              : !scoring ? 'News isn’t scored yet. Prices are ready first.'
               : pending ? `Reading the news for your stocks… ${rows.length - pending} of ${rows.length} done.`
               : rows.every((r) => r.news.error) ? 'News couldn’t load, so there is no story for today.'
               : <>{story.who && <b>{story.who}</b>}{story.text}{rows.some((r) => r.news.error) ? ' Some news couldn’t load.' : ''}</>}
           </p>
+          {!scoring && rows.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <button type="button" className="btn-solid" onClick={scoreNews}>Score the news</button>
+              <span className="text-mute">Takes a minute or two on this free server.</span>
+            </div>
+          )}
           {series.length > 0 ? (
             <OverviewChart days={days} series={series} active={active} day={day} onDay={setDay} />
           ) : (
@@ -49,7 +56,7 @@ export default function Home({ watchlist, onOpen, filter = '' }) {
               <div className="chart"><p className="py-16 text-center text-mute">{priceWait ? 'Loading prices…' : 'Prices are unavailable right now.'}</p></div>
             )
           )}
-          {rows.length > 0 && (
+          {scoring && rows.length > 0 && (
             <NewsFeed
               items={recentHeadlines(rows.map((r) => ({ ticker: r.ticker, news: r.news.data })))}
               pending={pending > 0}

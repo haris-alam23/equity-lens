@@ -67,7 +67,7 @@ function ModelView({ prediction }) {
   )
 }
 
-function Column({ title, loading, loadingText, error, onRetry, data, children }) {
+function Column({ title, loading, loadingText, error, onRetry, data, children, idleText = 'Nothing to show.' }) {
   return (
     <section aria-busy={loading}>
       <h4 className="font-semibold mb-2">{title}</h4>
@@ -81,7 +81,7 @@ function Column({ title, loading, loadingText, error, onRetry, data, children })
       ) : data ? (
         children
       ) : (
-        <p className="text-sm text-mute">Nothing to show.</p>
+        <p className="text-sm text-mute">{idleText}</p>
       )}
     </section>
   )
@@ -100,7 +100,7 @@ export default function SignalBreakdown({ data, loading, errors, onRetry }) {
         <Column title="Momentum" data={data.stock} loading={loading.stock} loadingText="Loading prices…" error={errors.stock} onRetry={() => onRetry('stock')}>
           {data.stock && <Momentum stock={data.stock} />}
         </Column>
-        <Column title="News sentiment" data={data.sentiment} loading={loading.sentiment} loadingText="Reading headlines…" error={errors.sentiment} onRetry={() => onRetry('sentiment')}>
+        <Column title="News sentiment" idleText="Not scored yet." data={data.sentiment} loading={loading.sentiment} loadingText="Reading headlines…" error={errors.sentiment} onRetry={() => onRetry('sentiment')}>
           {data.sentiment && <Sentiment sentiment={data.sentiment} />}
         </Column>
         <Column title="Model verdict" data={data.prediction} loading={loading.prediction} loadingText="Testing the model. The first run for a ticker takes a few seconds…" error={errors.prediction} onRetry={() => onRetry('prediction')}>

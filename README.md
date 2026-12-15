@@ -10,20 +10,20 @@ Live demo: https://equity-lens-ai.vercel.app/
 
 ## What it does
 
-- **Home** – your watchlist's 30-day price changes on one chart, today's news score and a 30-day color strip for each stock, the biggest headlines of the last 24 hours, and alerts.
+- **Home** – your watchlist's 30-day price changes on one chart, today's news score and a 30-day color strip for each stock, the biggest headlines of the last 24 hours, and alerts. Prices load first; the news is scored when you press "Score the news", because scoring is slow on a small server.
 - **Research** – one stock: price with daily news mood underneath, three plain-language summary lines, every scored headline (filter good or bad), key numbers, and the model's test results.
 - **Compare** – two or three stocks: 3-month % change, news strips on the same days, and a side-by-side table.
 
 ![Research: price, daily news mood and headlines](docs/screenshots/research.png)
 ![Compare: price change and news mood for three stocks](docs/screenshots/compare.png)
 
-The watchlist and alerts are stored in your browser. A first visit starts with AAPL, MSFT, NVDA, TSLA and JPM. Alerts are checked only while Home is open and visible (prices about every 5 minutes, news every 10). There is no email, push or pop-up.
+The watchlist and alerts are stored in your browser. A first visit starts with AAPL, MSFT, NVDA, TSLA and JPM. Alerts are checked only while Home is open and visible (prices about every 5 minutes, news every 10, and news only once scored). There is no email, push or pop-up.
 
 ## News sentiment
 
 - Headlines come from Yahoo Finance (via `yfinance`) and Google News RSS.
 - Only headlines that name the company or ticker are counted. This is a simple name match: a passing mention counts, and a headline naming only a product or a person is missed.
-- Up to 100 headlines per stock, at most 8 a day, over about 30 days.
+- Up to 30 headlines per stock, picked one day at a time across about 30 days, so most days rest on one or two. This keeps the app fast enough for a small free server.
 - They are scored by FinBERT (`ProsusAI/finbert`, int8 ONNX export, CPU). Score = P(positive) − P(negative), from −1 to +1. Most headlines score as neutral, so averages sit near zero.
 - Days are New York dates, the same calendar as prices.
 - If there is no news the app says so. If a source fails, it says the result rests on fewer headlines. If FinBERT cannot load, a small word list is used and labeled.
@@ -78,7 +78,15 @@ backend/.venv/bin/python -m ml.train AAPL
 
 ## Deploy
 
-The `Dockerfile` builds the frontend and backend into one image that serves both, and downloads the model at build time. It runs one worker on purpose: the model and caches live in memory. In two test runs under load in a 512 MB container (with stand-in headlines), the container's memory peaked at 424 to 432 MB, of which the app process was 402 to 415 MB.
+The `Dockerfile` builds the frontend and backend into one image that serves both, and downloads the model at build time. It runs one worker on purpose: the model and caches live in memory.
+
+It is tuned for a small free server (Render's free plan: 512 MB of memory and 0.1 CPU). The model loads once when the server starts, and nothing is scored until someone asks. Measured in Docker with the same limits (0.1 CPU, memory capped at 450 MB), on a laptop, so Render's numbers will differ:
+
+- The server answers about 11 to 14 seconds after it starts.
+- Prices come back in 2 to 5 seconds. Scoring one stock's news takes 18 to 25 seconds, and all five default stocks about two minutes.
+- Memory peaked at 384 MB in that run, and at 392 to 395 MB in a heavier test of 18 stocks plus 8 three-stock comparisons (no CPU limit, 30 headlines, stand-in news).
+
+A free server sleeps when idle. The first request after that takes about a minute, and the site shows "Waking up the server" while it waits.
 
 To host the frontend separately (for example on Vercel, with `frontend/` as the root), set `VITE_API_URL` to the backend's address.
 

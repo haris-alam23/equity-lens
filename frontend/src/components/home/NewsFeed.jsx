@@ -32,7 +32,7 @@ export default function NewsFeed({ items, pending, failed, fallback, unchecked, 
       {failed.length > 0 && <p className="text-neg">News couldn’t load for {failed.join(', ')}. Use Retry in the watchlist.</p>}
       <p className="fine">
         Headlines from the last 24 hours, from Yahoo Finance and Google News, scored by {fallback ? 'a finance word list because FinBERT could not load' : 'FinBERT'}.
-        Scores run from −1 to +1. Only headlines that name the company or ticker are counted, up to 8 a day per stock.
+        Scores run from −1 to +1. Only headlines that name the company or ticker are counted, up to 30 per stock, spread over the month.
         {unchecked.length > 0 && ` Not checked for ${unchecked.join(', ')}, because the company name couldn’t be looked up.`}
       </p>
     </>

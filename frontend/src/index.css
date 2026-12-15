@@ -118,6 +118,8 @@
   .hw h3 { font-family: var(--display); font-weight: 700; font-size: 21px; font-stretch: 90%; }
   .hw p { margin-top: 8px; color: var(--mute); max-width: 36ch; }
 
+  .waking { margin: 14px 0; padding: 14px 18px; border-radius: 14px; background: var(--surface); border: 1px solid var(--accent); font-weight: 600; }
+
   .foot { margin-top: 40px; color: var(--mute); font-size: 13px; max-width: 70ch; }
 
   /* ── Home ───────────────────────────────────────────────── */

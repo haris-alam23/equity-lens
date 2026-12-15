@@ -8,7 +8,7 @@ const show = (type, v) => (type === 'news_below' ? signed(v) : `$${v.toFixed(2)}
 function check(alert, row, today) {
   if (!row) return { state: 'not on your watchlist, so not checked' }
   if (alert.type === 'news_below') {
-    if (!row.news.data) return { state: row.news.error ? 'news unavailable' : 'checking…' }
+    if (!row.news.data) return { state: row.news.error ? 'news unavailable' : row.news.idle ? 'news not scored yet' : 'checking…' }
     const d = dailyMap(row.news.data).get(today)
     if (!d) return { state: 'no news today' }
     return { fired: d.avg_score < alert.value, state: `now ${signed(d.avg_score)}` }

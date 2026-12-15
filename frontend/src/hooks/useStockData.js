@@ -26,13 +26,16 @@ export function useStockData() {
       .finally(() => current() && setLoading((p) => ({ ...p, [key]: false })))
   }, [])
 
-  const search = useCallback((ticker) => {
+  // score: false leaves the news unscored until asked, for the stock a page opens on by itself.
+  const search = useCallback((ticker, { score = true } = {}) => {
     const t = ticker.trim().toUpperCase()
     if (!t) return
     const gen = ++generation.current
     setActiveTicker(t)
     setData(each(null))
-    Object.keys(fetchers).forEach((key) => load(key, t, gen))
+    setLoading(each(false))
+    setErrors(each(null))
+    Object.keys(fetchers).filter((key) => score || key !== 'sentiment').forEach((key) => load(key, t, gen))
   }, [load])
 
   const retry = useCallback((key) => {

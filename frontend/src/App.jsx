@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import Header from './components/Header'
 import ErrorBoundary from './components/ErrorBoundary'
 import CompareView from './components/CompareView'
+import WakingNotice from './components/WakingNotice'
+import { fetchModelSummary } from './api/client'
 import Landing from './pages/Landing'
 import Home from './pages/Home'
 import Research from './pages/Research'
@@ -15,6 +17,9 @@ export default function App() {
   // Held here so the looked-up stock survives moving between pages.
   const stockData = useStockData()
   const watchlist = useWatchlist()
+
+  // Start waking a sleeping server as soon as any page opens. This reads a saved file; nothing is scored.
+  useEffect(() => { fetchModelSummary().catch(() => {}) }, [])
 
   // What's typed in the header search filters the watchlist while on Home.
   const [filter, setFilter] = useState('')
@@ -51,6 +56,7 @@ export default function App() {
       <Header page={page} onSearch={openTicker} onType={setFilter} />
 
       <main id="main" ref={main} tabIndex={-1} className="wrap pb-14">
+        <WakingNotice />
         {/* keyed by page so an error on one page doesn't stick to the next */}
         <ErrorBoundary key={page}>
           {page === 'landing' && <Landing />}

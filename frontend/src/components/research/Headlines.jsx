@@ -55,7 +55,7 @@ export default function Headlines({ news }) {
         Headlines from Yahoo Finance and Google News, scored by {news.model === 'finbert' ? 'FinBERT' : 'a finance word list'}.
         Scores run from −1 to +1.{' '}
         {news.relevance_checked
-          ? `Only headlines that name the company or ticker are counted, up to 8 a day. ${news.left_out} that didn’t were left out.`
+          ? `Only headlines that name the company or ticker are counted, up to 30 per stock. ${news.left_out} that didn’t were left out.`
           : 'The company name couldn’t be looked up, so these headlines weren’t checked for relevance.'}
       </p>
       {news.model_note && <p className="mt-2 text-neg text-sm">{news.model_note}</p>}

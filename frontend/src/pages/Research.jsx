@@ -13,10 +13,11 @@ import { lastDays, signed } from '../lib/format'
 import { loadRecent } from '../lib/recent'
 
 // Three plain sentences, each worked out from what was loaded.
-function quickTake({ data, loading, errors }, aligned) {
+function quickTake({ data, loading, errors }, aligned, newsIdle) {
   const lines = []
   const news = data.sentiment
-  if (loading.sentiment) lines.push({ text: 'Reading this month’s news…' })
+  if (newsIdle) lines.push({ text: 'The news isn’t scored yet.' })
+  else if (loading.sentiment) lines.push({ text: 'Reading this month’s news…' })
   else if (errors.sentiment) lines.push({ tone: 'var(--neg)', text: 'The news couldn’t load, so there is no read on it.' })
   else if (news && news.count === 0) lines.push({ text: `${news.message}.` })
   else if (news) {
@@ -72,6 +73,7 @@ function StockView({ stockData, watchlist, onCompare }) {
   const aligned = stock && alignPrices(stock.prices, days)
   const watching = watchlist.has(ticker)
   const unknown = errors.stock?.startsWith('No price data found')
+  const newsIdle = !news && !loading.sentiment && !errors.sentiment
   const up = stock?.price_change_pct >= 0
 
   return (
@@ -110,7 +112,7 @@ function StockView({ stockData, watchlist, onCompare }) {
         <div className="dash">
           <section className="main" aria-label={`${ticker} research`}>
             <ul className="qt">
-              {quickTake(stockData, aligned).map((l) => (
+              {quickTake(stockData, aligned, newsIdle).map((l) => (
                 <li key={(l.lead || '') + l.text}>
                   <i style={{ background: l.tone || 'var(--accent)' }} aria-hidden="true" />
                   <span>{l.lead}{l.strong && <b style={{ color: l.tone }}>{l.strong}</b>}{l.text}</span>
@@ -118,9 +120,15 @@ function StockView({ stockData, watchlist, onCompare }) {
               ))}
             </ul>
 
-            {aligned && <StockChart name={stock.company_name} days={days} aligned={aligned} news={news} newsError={errors.sentiment} />}
+            {aligned && <StockChart name={stock.company_name} days={days} aligned={aligned} news={news} newsError={errors.sentiment} newsIdle={newsIdle} />}
 
             <h2 className="mh3">What the news says</h2>
+            {newsIdle && (
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button type="button" className="btn-solid" onClick={() => retry('sentiment')}>Score the news for {ticker}</button>
+                <span className="text-mute">Can take up to a minute on this free server.</span>
+              </div>
+            )}
             {loading.sentiment && <p role="status" className="mt-3 text-mute">Reading the headlines…</p>}
             {errors.sentiment && <div className="mt-3"><ErrorCard title="News" message={errors.sentiment} onRetry={() => retry('sentiment')} /></div>}
             {news && news.count === 0 && (
@@ -152,7 +160,7 @@ export default function Research({ stockData, watchlist, onOpen, onCompare }) {
   // Never an empty page: open the last stock viewed, or the first one watched.
   useEffect(() => {
     const first = loadRecent()[0] || watchlist.list[0]
-    if (!activeTicker && first) search(first)
+    if (!activeTicker && first) search(first, { score: false })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

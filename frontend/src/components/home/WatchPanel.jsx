@@ -7,7 +7,7 @@ import Alerts from './Alerts'
 
 function Ribbon({ days, news }) {
   if (!news.data) {
-    return <span className={`wc${news.error ? ' off' : ' wait'}`} aria-hidden="true">{days.map((d) => <i key={d} />)}</span>
+    return <span className={`wc${news.error || news.idle ? ' off' : ' wait'}`} aria-hidden="true">{days.map((d) => <i key={d} />)}</span>
   }
   const byDay = dailyMap(news.data)
   const today = byDay.get(days[days.length - 1])
@@ -44,8 +44,8 @@ function Row({ row, days, day, active, onPoint, onOpen }) {
         )}
       </span>
       <span className="ws" style={{ color: v ? toneColor(v.avg_score, true) : 'var(--panel-mute)' }}
-        title={v ? `News score from ${v.count} headline${v.count === 1 ? '' : 's'}` : news.data ? 'No headlines that day' : undefined}>
-        {v ? signed(v.avg_score) : news.data ? '–' : news.error ? '!' : '…'}
+        title={v ? `News score from ${v.count} headline${v.count === 1 ? '' : 's'}` : news.data ? 'No headlines that day' : news.idle ? 'News not scored yet' : undefined}>
+        {v ? signed(v.avg_score) : news.data ? '–' : news.idle ? '' : news.error ? '!' : '…'}
       </span>
       <Ribbon days={days} news={news} />
     </button>
